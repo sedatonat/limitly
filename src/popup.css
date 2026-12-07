@@ -1,0 +1,55 @@
+:root {
+  color-scheme: light dark;
+  --bg: #faf9f5;
+  --fg: #1f1e1d;
+  --muted: #6e6c66;
+  --line: #e3e1d9;
+  --track: #e8e6de;
+  --ok: #2f7d5b;
+  --warn: #b06f00;
+  --bad: #bd2f2f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #262624;
+    --fg: #f0eee6;
+    --muted: #a3a099;
+    --line: #3d3c38;
+    --track: #3a3935;
+    --ok: #5cba8e;
+    --warn: #e0a13c;
+    --bad: #ee6b6b;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.4 -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+}
+main { padding: 14px; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.muted { color: var(--muted); font-size: 11.5px; }
+.limit { margin-bottom: 10px; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.num { font-variant-numeric: tabular-nums; }
+progress { appearance: none; display: block; width: 100%; height: 6px; margin: 4px 0 2px; border: 0; }
+progress::-webkit-progress-bar { background: var(--track); border-radius: 3px; }
+progress::-webkit-progress-value { background: var(--ok); border-radius: 3px; }
+progress.warn::-webkit-progress-value { background: var(--warn); }
+progress.bad::-webkit-progress-value { background: var(--bad); }
+nav { display: flex; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+nav button { flex: 1; padding: 3px 0; }
+.segment { display: flex; gap: 4px; margin-top: 6px; }
+.segment button { flex: 1; padding: 3px 0; }
+#show { border-top: 1px solid var(--line); margin-top: 12px; }
+#show p { margin-top: 6px; }
+nav button.on, .segment button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.big { font-size: 26px; font-weight: 600; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+td + td { text-align: right; padding-left: 8px; }
+h2 { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 12px; }
+footer { display: flex; gap: 6px; align-items: center; margin-top: 12px; }
+#status { flex: 1; }

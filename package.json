@@ -1,0 +1,43 @@
+{
+  "name": "claude-token-meter",
+  "productName": "Claude Token Meter",
+  "version": "0.1.0",
+  "description": "Claude token harcaması ve limit doluluğu: Mac üst barı ve Windows sistem tepsisi",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "report": "node scripts/report.js",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.sedatonat.claudetokenmeter",
+    "productName": "Claude Token Meter",
+    "files": [
+      "src/**",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools",
+      "extendInfo": {
+        "LSUIElement": true
+      },
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "target": [
+        "zip"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

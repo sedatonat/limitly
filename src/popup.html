@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'">
+  <title>Claude Token Meter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main id="app">
+    <section id="limits" aria-label="Limitler"></section>
+    <nav id="tabs">
+      <button data-period="today">Bugün</button>
+      <button data-period="last5h">Son 5 saat</button>
+      <button data-period="week">7 gün</button>
+      <button data-period="month">30 gün</button>
+    </nav>
+    <section id="usage" aria-label="Token harcaması"></section>
+    <section id="show" hidden aria-label="Üst barda göster">
+      <h2>Üst barda göster</h2>
+      <div class="segment">
+        <button data-show="percent">%</button>
+        <button data-show="tokens">Token</button>
+        <button data-show="both">İkisi de</button>
+      </div>
+      <p id="show-note" class="muted" hidden>Limit bilgisi gelene kadar üst barda token görünür.</p>
+    </section>
+    <footer>
+      <span id="status"></span>
+      <button id="refresh">Yenile</button>
+      <button id="quit">Çıkış</button>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
