@@ -118,6 +118,35 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Pace(window: LimitWindow(key: "seven_day", percent: 5, resetsAt: now.addingTimeInterval(6.8 * daySeconds)), at: now, now: now).state, .unknown)
     }
 
+    func testFableChatsCountsRecentFableSessionsOnly() throws {
+        let (root, make) = try setup()
+        // a: şu an Fable · b: Fable'dan Sonnet'e geçmiş · c: Fable ama 20 dk önce · d: Fable, yeni (alt ajan)
+        try write(line("a1", ago: 30, model: "claude-fable-5-2"), root.appendingPathComponent("a.jsonl"))
+        try write(line("b1", ago: 120, model: "claude-fable-5-2") + line("b2", ago: 60), root.appendingPathComponent("b.jsonl"))
+        try write(line("c1", ago: 20 * 60, model: "claude-fable-5-2"), root.appendingPathComponent("c.jsonl"))
+        let s = make(); s.scan()
+        XCTAssertEqual(s.summary().fableChats, 1)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("x/subagents"), withIntermediateDirectories: true)
+        try write(line("d1", ago: 5, model: "claude-fable-5-2-20261101"), root.appendingPathComponent("x/subagents/d.jsonl"))
+        s.scan()
+        XCTAssertEqual(s.summary().fableChats, 2)
+        // Sohbet Sonnet'e geçince sayılmaz.
+        try append(line("a2", ago: 1), root.appendingPathComponent("a.jsonl"))
+        s.scan()
+        XCTAssertEqual(s.summary().fableChats, 1)
+    }
+
+    func testAlertThresholds() {
+        // Kullanılan %65'ten itibaren sarı, %85'ten itibaren kırmızı (bakiye %35 ve %15).
+        XCTAssertEqual(Alert(remaining: nil), .none)
+        XCTAssertEqual(Alert(remaining: 52), .none)
+        XCTAssertEqual(Alert(remaining: 36), .none)
+        XCTAssertEqual(Alert(remaining: 35), .warn)
+        XCTAssertEqual(Alert(remaining: 16), .warn)
+        XCTAssertEqual(Alert(remaining: 15), .bad)
+        XCTAssertEqual(Alert(remaining: 0), .bad)
+    }
+
     func testTimeParsing() {
         XCTAssertEqual(Scanner.parseTime("2026-12-08T03:31:16.577Z")!, 1_796_700_676.577, accuracy: 0.0005)
         XCTAssertEqual(Scanner.parseTime("2026-12-08T03:31:16Z")!, 1_796_700_676, accuracy: 0.0005)

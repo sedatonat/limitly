@@ -63,7 +63,7 @@ function limitBlock(data) {
   const left = 100 - Math.round(main.percent);
   const resetsAt = main.resetsAt ? Date.parse(main.resetsAt) : null;
   const result = pace({ key: main.key, used: main.percent, resetsAt, at: data.limits.at });
-  const level = left <= 10 ? 'bad' : left <= 30 || result.state === 'short' ? 'warn' : 'ok';
+  const level = left <= 15 ? 'bad' : left <= 35 || result.state === 'short' ? 'warn' : 'ok';
 
   const nodes = [
     el('div', { className: 'giant' }, `%${left}`),

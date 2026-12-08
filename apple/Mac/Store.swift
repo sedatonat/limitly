@@ -177,12 +177,20 @@ final class Store: ObservableObject {
 
     var remaining: Int? { limits.main?.remaining }
 
-    var menuTitle: String {
-        var parts: [String] = []
-        if show != .tokens, let remaining { parts.append("%\(remaining)") }
-        if show != .percent || remaining == nil {
-            parts.append(summary?.periods["today"].map { Format.tokens(Double($0.usage.total)) } ?? "…")
-        }
-        return parts.joined(separator: " · ")
+    /// Son 10 dakikada Fable'ın yanıt verdiği sohbet sayısı.
+    var fableChats: Int { summary?.fableChats ?? 0 }
+
+    /// Üst barda bakiye yüzdesi (seçiliyse).
+    var percentText: String? {
+        guard show != .tokens, let remaining else { return nil }
+        return "%\(remaining)"
     }
+
+    /// Üst barda bugünkü token (seçiliyse ya da limit verisi yoksa).
+    var tokenText: String? {
+        guard show != .percent || remaining == nil else { return nil }
+        return summary?.periods["today"].map { Format.tokens(Double($0.usage.total)) } ?? "…"
+    }
+
+    var menuTitle: String { [percentText, tokenText].compactMap { $0 }.joined(separator: " · ") }
 }

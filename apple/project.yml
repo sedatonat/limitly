@@ -86,7 +86,7 @@ targets:
   CoreTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Core, Tests]
+    sources: [Core, Tests, Shared/Alert.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sedatonat.limitjar.tests

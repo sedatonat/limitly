@@ -62,6 +62,7 @@ struct PanelView: View {
     @ViewBuilder private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            if store.fableChats > 0 { fableNote }
             limitSection
             Divider().overlay(Ink.track).padding(.vertical, 2)
             usageSection
@@ -80,6 +81,18 @@ struct PanelView: View {
                               (.light, "☀︎", "Gündüz modu"), (.dark, "☾", "Gece modu")],
                     selection: $store.theme)
         }
+    }
+
+    /// Fable limiti hızlı tüketir: hangi durumda olduğunu açıkça söyle.
+    private var fableNote: some View {
+        HStack(spacing: 8) {
+            Text("Fable").font(.system(size: 12.5, weight: .bold)).foregroundStyle(.white)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Color(nsColor: RingIcon.violet), in: RoundedRectangle(cornerRadius: 5))
+            Text(store.fableChats == 1 ? "Bir sohbet şu an Fable ile çalışıyor." : "\(store.fableChats) sohbet şu an Fable ile çalışıyor.")
+                .foregroundStyle(Ink.soft)
+        }
+        .help("Son 10 dakikada Fable'ın yanıt verdiği Claude Code sohbetleri")
     }
 
     // MARK: Limit
@@ -115,7 +128,8 @@ struct PanelView: View {
 
     @ViewBuilder private func limit(_ main: LimitWindow) -> some View {
         let pace = Pace(window: main, at: store.limits.at, now: store.now)
-        let level = main.remaining <= 10 ? Ink.bad : main.remaining <= 30 || pace.state == .short ? Ink.warn : Ink.accent
+        let alert = Alert(remaining: main.remaining)
+        let level = alert == .bad ? Ink.bad : alert == .warn || pace.state == .short ? Ink.warn : Ink.accent
 
         Text("%\(main.remaining)")
             .font(.system(size: 88, weight: .heavy)).tracking(-3)

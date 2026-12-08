@@ -28,7 +28,11 @@ enum Palette {
     static let red = color(0xA3123A, 0xFF7A90)
 
     static func level(_ remaining: Int) -> Color {
-        remaining <= 10 ? red : remaining <= 30 ? amber : blue
+        switch Alert(remaining: remaining) {
+        case .bad: red
+        case .warn: amber
+        case .none: blue
+        }
     }
 }
 

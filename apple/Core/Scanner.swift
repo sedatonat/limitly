@@ -35,6 +35,7 @@ struct Day: Equatable {
 struct Summary: Equatable {
     var periods: [String: Period]   // today, last5h, week, month
     var days: [Day]                 // son 7 gün, eskiden yeniye
+    var fableChats = 0              // şu an Fable ile çalışan sohbet sayısı
 }
 
 /// Diske yazılan durum. Sözlük anahtarları metin: JSON'da okunaklı kalsın.
@@ -52,6 +53,7 @@ private struct Record {
     let model: String
     let hash: Int64?
     let tokens: [Int]
+    let time: Double
 }
 
 final class Scanner {
@@ -63,6 +65,13 @@ final class Scanner {
     private(set) var state: ScanState
     private var seen = Set<Int64>()
     private var dirty = false
+    /// Her sohbet dosyasında en son yanıt veren model ve zamanı (yalnız bellekte).
+    private(set) var latest: [String: (model: String, time: Double)] = [:]
+
+    /// Bu kadar süre içinde Fable yanıt verdiyse sohbet "Fable ile çalışıyor" sayılır.
+    static let activeWindow = 10 * 60.0
+
+    static func isFable(_ model: String) -> Bool { model.contains("fable") }
 
     init(roots: [URL], cacheFile: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.roots = roots
@@ -116,6 +125,9 @@ final class Scanner {
             guard let (consumed, records) = results[i] else { continue }
             state.files[t.path] = consumed
             for r in records { add(r) }
+            if let last = records.max(by: { $0.time < $1.time }), last.time >= (latest[t.path]?.time ?? 0) {
+                latest[t.path] = (last.model, last.time)
+            }
             dirty = true
         }
     }
@@ -222,7 +234,8 @@ final class Scanner {
             day: Int(floor(ts / daySeconds)),
             model: model,
             hash: hash,
-            tokens: [int("input_tokens"), int("output_tokens"), int("cache_creation_input_tokens"), int("cache_read_input_tokens"), 1]))
+            tokens: [int("input_tokens"), int("output_tokens"), int("cache_creation_input_tokens"), int("cache_read_input_tokens"), 1],
+            time: ts))
     }
 
     /// 53 bit FNV-1a: her açılışta aynı sonucu verir ve JSON'da tam sayı olarak kalır.
@@ -293,6 +306,8 @@ final class Scanner {
             guard let i = days.lastIndex(where: { time + hourSeconds > $0.start.timeIntervalSince1970 }) else { continue }
             for b in byModel.values { days[i].total += b[0] + b[1] + b[2] + b[3] }
         }
-        return Summary(periods: periods, days: days)
+        let recent = now.timeIntervalSince1970 - Scanner.activeWindow
+        let fable = latest.values.filter { $0.time >= recent && Scanner.isFable($0.model) }.count
+        return Summary(periods: periods, days: days, fableChats: fable)
     }
 }
