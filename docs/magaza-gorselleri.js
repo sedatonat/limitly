@@ -11,7 +11,9 @@ const SRC = path.join(os.homedir(), '.claude/limitjar/render');
 const OUT = path.join(__dirname, 'app-store/ekran');
 const img = (n) => 'data:image/png;base64,' + fs.readFileSync(path.join(SRC, n)).toString('base64');
 
-const tokens = '479 Mn';
+// Örnek değerler (üst barda Claude ve Codex ayrı görünür).
+const claude = 'Claude %52';
+const codex = 'Codex %71';
 // Üst bar şeridi (3 kat büyütülmüş). parts: [{img, tint}] veya metin.
 function bar(parts, light = false) {
   const bg = light ? 'rgba(246,246,248,.92)' : 'rgba(28,28,32,.92)';
@@ -29,25 +31,25 @@ const shots = [
     bg: 'radial-gradient(circle at 75% 30%, #27324a 0%, #12151d 60%)',
     title: 'Claude ve Codex<br>limitin üst barda.',
     sub: 'Haftalık ve 5 saatlik bakiye, kalan süre ve bu hızla limitin yetip yetmeyeceği — Claude ve Codex için, tek bakışta.',
-    right: `${bar([{ img: 'ustbar-normal.png', tint: true }, ` %52 · ${tokens}`])}
+    right: `${bar([{ img: 'ustbar-normal.png', tint: true }, ` ${claude} · ${codex}`])}
             <img class="panel" src="${img('magaza-gece.png')}">`,
   },
   {
     name: '2-renkli-uyari',
     bg: 'radial-gradient(circle at 70% 40%, #3a2c14 0%, #14120f 62%)',
     title: 'Limit dolarken<br>renk değiştirir.',
-    sub: 'Kullanım %65’i geçince sarı, %85’i geçince kırmızı. Gözünün ucuyla bile fark edersin.',
+    sub: 'Claude ya da Codex limiti azalınca o taraf sarıya, sonra kırmızıya döner. Gözünün ucuyla bile fark edersin.',
     right: `<div class="states">
-      <div class="state"><b>Normal</b>${bar([{ img: 'ustbar-normal.png', tint: true }, ` %52 · ${tokens}`])}</div>
-      <div class="state"><b>%65 doldu</b>${bar([{ img: 'ustbar-sari.png' }, ` ${tokens}`])}</div>
-      <div class="state"><b>%85 doldu</b>${bar([{ img: 'ustbar-kirmizi.png' }, ` ${tokens}`])}</div></div>`,
+      <div class="state"><b>Normal</b>${bar([{ img: 'ustbar-normal.png', tint: true }, ` ${claude} · ${codex}`])}</div>
+      <div class="state"><b>Claude limiti azaldı</b>${bar([{ img: 'ustbar-sari.png' }, ` ${codex}`])}</div>
+      <div class="state"><b>Codex limiti bitmek üzere</b>${bar([{ img: 'ustbar-normal.png', tint: true }, ` ${claude}`, { img: 'ustbar-codex-kirmizi.png' }])}</div></div>`,
   },
   {
     name: '3-fable-uyarisi',
     bg: 'radial-gradient(circle at 72% 30%, #33215a 0%, #141020 62%)',
     title: 'Fable çalışırken<br>haber verir.',
     sub: 'Bir Claude Code sohbeti Fable ile yanıt veriyorsa üst barda mor “Fable” uyarısı çıkar.',
-    right: `${bar([{ img: 'ustbar-fable.png' }, ' ', { img: 'ustbar-normal.png', tint: true }, ` %52 · ${tokens}`])}
+    right: `${bar([{ img: 'ustbar-fable.png' }, ' ', { img: 'ustbar-normal.png', tint: true }, ` ${claude} · ${codex}`])}
             <img class="panel" src="${img('magaza-fable.png')}">`,
   },
   {
@@ -56,7 +58,7 @@ const shots = [
     bg: 'radial-gradient(circle at 72% 30%, #ffffff 0%, #e6ebf3 65%)',
     title: 'Hangi model<br>ne kadar harcadı?',
     sub: 'Bugün, bu hafta, bu ay: token kullanımı modellere göre ve son 7 günün grafiği. Açık ve koyu görünüm.',
-    right: `${bar([{ img: 'ustbar-normal.png', tint: true }, ` %52 · ${tokens}`], true)}
+    right: `${bar([{ img: 'ustbar-normal.png', tint: true }, ` ${claude} · ${codex}`], true)}
             <img class="panel light" src="${img('magaza-gunduz.png')}">`,
   },
 ];
