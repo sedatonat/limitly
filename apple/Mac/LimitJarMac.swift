@@ -21,9 +21,9 @@ struct LimitJarMac: App {
             // Bir sohbet şu an Fable ile çalışıyorsa en solda mor "Fable" hapı.
             if store.fableChats > 0 { Image(nsImage: RingIcon.fable(chats: store.fableChats)) }
             if alert == .none {
-                Image(nsImage: RingIcon.image(remaining: store.remaining))
+                Image(nsImage: RingIcon.image(remaining: store.remaining, used: store.showUsed))
             } else {
-                Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, text: store.claudeText, alert: alert))
+                Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, used: store.showUsed, text: store.claudeText, alert: alert))
             }
             // Claude ve Codex ayrı ayrı; token üst barda gösterilmez (panelde var).
             let text = [alert == .none ? store.claudeText : nil, codexAlert == .none ? store.codexText : nil]
@@ -129,9 +129,10 @@ enum PanelRender {
 /// Üst bar simgesi: logodaki kapaklı halka. Dolu kısım kalan limit kadar.
 /// Şablon görüntü: rengini sistem verir (açık/koyu üst bar).
 enum RingIcon {
-    static func image(remaining: Int?) -> NSImage {
+    /// used: halkanın dolu kısmı kullanılan limit; değilse kalan limit.
+    static func image(remaining: Int?, used: Bool = false) -> NSImage {
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: true) { _ in
-            draw(remaining: remaining, at: .zero, color: .black)
+            draw(fill: remaining.map { used ? 100 - $0 : $0 }, at: .zero, color: .black)
             return true
         }
         image.isTemplate = true
@@ -160,7 +161,7 @@ enum RingIcon {
         return image
     }
 
-    static func pill(remaining: Int, text: String?, alert: Alert) -> NSImage {
+    static func pill(remaining: Int, used: Bool = false, text: String?, alert: Alert) -> NSImage {
         let fill = alert == .bad ? NSColor(srgbRed: 0.90, green: 0.20, blue: 0.24, alpha: 1)
                                  : NSColor(srgbRed: 0.98, green: 0.72, blue: 0.16, alpha: 1)
         let ink = alert == .bad ? NSColor.white : NSColor.black
@@ -172,7 +173,7 @@ enum RingIcon {
         let image = NSImage(size: size, flipped: true) { _ in
             fill.setFill()
             NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 5, yRadius: 5).fill()
-            draw(remaining: remaining, at: NSPoint(x: 5, y: 1), color: ink)
+            draw(fill: used ? 100 - remaining : remaining, at: NSPoint(x: 5, y: 1), color: ink)
             label?.draw(at: NSPoint(x: 5 + 16 + 4, y: (size.height - (label?.size().height ?? 0)) / 2))
             return true
         }
@@ -199,8 +200,8 @@ enum RingIcon {
         return image
     }
 
-    /// Logodaki halka (16×16). Dolu kısım kalan limit kadar.
-    private static func draw(remaining: Int?, at origin: NSPoint, color: NSColor) {
+    /// Logodaki halka (16×16). Dolu kısım verilen yüzde kadar.
+    private static func draw(fill remaining: Int?, at origin: NSPoint, color: NSColor) {
         let center = NSPoint(x: origin.x + 8, y: origin.y + 8)
         let ring = { (from: CGFloat, to: CGFloat) -> NSBezierPath in
             // Saat 12'den başlayıp saat yönünde (çevrilmiş koordinatta açılar ters).

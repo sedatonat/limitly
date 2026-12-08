@@ -14,6 +14,7 @@ struct LimitWindow: Equatable {
     var length: Double { key == "five_hour" ? 5 * hourSeconds : 7 * daySeconds }
     var title: String { key == "five_hour" ? L("\(provider) 5 saatlik", "\(provider) 5-hour") : L("\(provider) haftalık", "\(provider) weekly") }
     var balance: String { key == "five_hour" ? L("5 saatlik bakiye", "5-hour balance") : L("Haftalık bakiye", "Weekly balance") }
+    var usage: String { key == "five_hour" ? L("5 saatlik kullanım", "5-hour usage") : L("Haftalık kullanım", "Weekly usage") }
 }
 
 struct Limits: Equatable {

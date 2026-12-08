@@ -155,12 +155,13 @@ struct PanelView: View {
         let alert = Alert(remaining: main.remaining)
         let level = alert == .bad ? Ink.bad : alert == .warn || pace.state == .short ? Ink.warn : Ink.accent
 
-        Text(pct(main.remaining))
+        let used = store.showUsed
+        Text(pct(store.shown(main.remaining)))
             .font(.system(size: 88, weight: .heavy)).tracking(-3)
             .frame(maxWidth: .infinity)
-            .accessibilityLabel(L("Yüzde \(main.remaining) bakiye", "\(main.remaining) percent left"))
+            .accessibilityLabel(used ? L("Yüzde \(100 - main.remaining) kullanıldı", "\(100 - main.remaining) percent used") : L("Yüzde \(main.remaining) bakiye", "\(main.remaining) percent left"))
         HStack {
-            Text(main.balance).bold()
+            Text(used ? main.usage : main.balance).bold()
             Spacer()
             if let reset = main.resetsAt { Text(shortLeft(reset.timeIntervalSince(store.now))).bold().help(L("Yenilenmeye kalan süre", "Time until reset")) }
         }
@@ -177,10 +178,12 @@ struct PanelView: View {
                         .frame(width: 6)
                 }
         }
-        labelled(L("Kalan limit", "Limit left"), pct(main.remaining))
-        ThickBar(fraction: Double(main.remaining) / 100, color: level)
-        if let time = pace.timeLeft {
-            labelled(L("Kalan süre", "Time left"), pct(Int((time * 100).rounded())))
+        labelled(used ? L("Kullanılan limit", "Limit used") : L("Kalan limit", "Limit left"), pct(store.shown(main.remaining)))
+        ThickBar(fraction: Double(store.shown(main.remaining)) / 100, color: level)
+        if let left = pace.timeLeft {
+            // Kullanılan gösteriliyorsa karşılaştırma için geçen süre.
+            let time = used ? 1 - left : left
+            labelled(used ? L("Geçen süre", "Time elapsed") : L("Kalan süre", "Time left"), pct(Int((time * 100).rounded())))
             ThickBar(fraction: time, color: Ink.time)
         }
         if pace.state == .short {
@@ -188,7 +191,7 @@ struct PanelView: View {
                 .foregroundStyle(Ink.soft)
         }
         ForEach(limits.windows.filter { $0 != main }, id: \.key) { w in
-            labelled(w.balance, pct(w.remaining))
+            labelled(used ? w.usage : w.balance, pct(store.shown(w.remaining)))
         }
     }
 
@@ -234,6 +237,8 @@ struct PanelView: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Toggle(L("Kalan yerine kullanılanı göster", "Show used instead of left"), isOn: $store.showUsed)
+                .toggleStyle(.switch).controlSize(.small)
             Toggle(L("Bilgisayar açılınca başlat", "Open at login"), isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
                 .toggleStyle(.switch).controlSize(.small)
             Button(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }.buttonStyle(Pill())

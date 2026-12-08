@@ -22,6 +22,8 @@ final class Store: ObservableObject {
     @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
     /// Panelde hangi araç gösteriliyor.
     @Published var tab: Provider { didSet { defaults.set(tab.rawValue, forKey: "tab") } }
+    /// Yüzde kullanılan limit mi (Claude'un kendi sayfasındaki gibi), kalan limit mi gösterilsin.
+    @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed") } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
     @Published private(set) var codexFolder: URL?
     @Published private(set) var codexSummary: Summary?
@@ -46,6 +48,7 @@ final class Store: ObservableObject {
     init() {
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         tab = Provider(rawValue: defaults.string(forKey: "tab") ?? "") ?? .claude
+        showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
         // Önceki sürümden klasör seçmiş kullanıcı kurulumu görmüş sayılır.
         onboarded = !Store.fresh && (UserDefaults.standard.bool(forKey: "onboarded") || UserDefaults.standard.data(forKey: "folder") != nil)
         // Açılışta NSApp henüz hazır değil: görünüm bir sonraki turda uygulanır.
@@ -248,6 +251,9 @@ final class Store: ObservableObject {
 
     var remaining: Int? { limits.main?.remaining }
 
+    /// Ekranda gösterilecek yüzde: kullanılan ya da kalan.
+    func shown(_ remaining: Int) -> Int { showUsed ? 100 - remaining : remaining }
+
     /// Son 10 dakikada Fable'ın yanıt verdiği sohbet sayısı.
     var fableChats: Int { summary?.fableChats ?? 0 }
 
@@ -268,13 +274,13 @@ final class Store: ObservableObject {
     var tabSummary: Summary? { tab == .codex ? codexSummary : summary }
 
     /// Üst barda Claude bakiyesi: "Claude %52" (limit verisi varsa).
-    var claudeText: String? { remaining.map { "Claude \(pct($0))" } }
+    var claudeText: String? { remaining.map { "Claude \(pct(shown($0)))" } }
 
     /// Codex limiti (Codex klasörü seçildiyse ve güncel limit bilgisi varsa).
     var codexRemaining: Int? { codexLimits.main?.remaining }
 
     /// Üst barda Codex bakiyesi: "Codex %79". Güncel limit yoksa üst barda hiç görünmez.
-    var codexText: String? { codexRemaining.map { "Codex \(pct($0))" } }
+    var codexText: String? { codexRemaining.map { "Codex \(pct(shown($0)))" } }
 
     /// Bugün Claude ve Codex'te harcanan toplam token (widget için).
     var todayTokens: Int? {
