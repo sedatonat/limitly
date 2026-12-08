@@ -23,6 +23,8 @@ final class Store: ObservableObject {
     /// Panelde hangi araç gösteriliyor.
     @Published var tab: Provider { didSet { defaults.set(tab.rawValue, forKey: "tab") } }
     /// Yüzde kullanılan limit mi (Claude'un kendi sayfasındaki gibi), kalan limit mi gösterilsin.
+    /// "Açılışta başlamıyor" uyarısını kullanıcı kapattı mı?
+    @Published var loginWarningHidden: Bool { didSet { defaults.set(loginWarningHidden, forKey: "loginWarningHidden") } }
     @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed"); writeSnapshot() } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
     @Published private(set) var codexFolder: URL?
@@ -49,6 +51,7 @@ final class Store: ObservableObject {
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         tab = Provider(rawValue: defaults.string(forKey: "tab") ?? "") ?? .claude
         showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
+        loginWarningHidden = defaults.bool(forKey: "loginWarningHidden")
         // Önceki sürümden klasör seçmiş kullanıcı kurulumu görmüş sayılır.
         onboarded = !Store.fresh && (UserDefaults.standard.bool(forKey: "onboarded") || UserDefaults.standard.data(forKey: "folder") != nil)
         // Açılışta NSApp henüz hazır değil: görünüm bir sonraki turda uygulanır.
@@ -145,6 +148,8 @@ final class Store: ObservableObject {
 
     func refresh() {
         now = Date()
+        // Kullanıcı Sistem Ayarları'ndan değiştirmiş olabilir.
+        startsAtLogin = SMAppService.mainApp.status == .enabled
         // -no-limits: Claude limit kurulumu yapılmamış gibi göster.
         if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
         scan()

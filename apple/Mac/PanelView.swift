@@ -69,6 +69,7 @@ struct PanelView: View {
             Segment(options: [(Store.Provider.claude, "Claude", L("Claude aboneliği (Claude Code)", "Claude subscription (Claude Code)")),
                               (.codex, "Codex", L("ChatGPT aboneliği (Codex)", "ChatGPT subscription (Codex)"))],
                     selection: $store.tab, wide: true)
+            if !store.startsAtLogin && !store.loginWarningHidden && !still { loginNote }
             if store.tab == .claude && store.fableChats > 0 { fableNote }
             if store.tab == .codex { codexLimitSection } else { limitSection }
             Divider().overlay(Ink.track).padding(.vertical, 2)
@@ -100,6 +101,27 @@ struct PanelView: View {
                 .foregroundStyle(Ink.soft)
         }
         .help(L("Son 10 dakikada Fable'ın yanıt verdiği Claude Code sohbetleri", "Claude Code chats that Fable answered in the last 10 minutes"))
+    }
+
+    /// Açılışta başlatma kapalıyken: Mac yeniden başlayınca Limitly açılmaz.
+    private var loginNote: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("⏻").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.warn)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L("Mac açılınca Limitly başlamayacak", "Limitly won't open when your Mac starts")).bold()
+                Text(L("Açılışta başlatma kapalı. Mac yeniden başlarsa limitini göremezsin.", "Open at login is off. After a restart you won't see your limits."))
+                    .foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Button(L("Açılışta başlat", "Open at Login")) { store.setStartsAtLogin(true) }.buttonStyle(Pill())
+                    Button(L("Bir daha gösterme", "Don't Show Again")) { store.loginWarningHidden = true }.buttonStyle(Pill())
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Ink.warn, lineWidth: 1.5))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Limit
@@ -298,6 +320,8 @@ struct Welcome: View {
     @EnvironmentObject private var store: Store
     @State private var codexSkipped = false
     @State private var copied = false
+    /// Önceden işaretli: kullanıcı görür ve "Başla"ya basınca onaylamış olur.
+    @State private var openAtLogin = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -337,7 +361,18 @@ struct Welcome: View {
                 .disabled(!store.folderLooksRight)
             }
 
+            Toggle(isOn: $openAtLogin) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("Mac açılınca Limitly'yi başlat", "Open Limitly when your Mac starts")).bold()
+                    Text(L("Limitin her zaman üst barda olsun. Sonra Ayarlar'dan değiştirebilirsin.", "Keep your limit in the menu bar. You can change this later in Settings."))
+                        .foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(.switch)
+            .padding(.top, 4)
+
             Button {
+                if openAtLogin && !store.startsAtLogin { store.setStartsAtLogin(true) }
                 store.onboarded = true
             } label: {
                 Text(allDone ? L("Başla", "Get Started") : L("Şimdilik geç, sonra yaparım", "Skip for now"))
