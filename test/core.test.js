@@ -6,7 +6,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { Scanner } = require('../src/usage');
-const { parseWindows } = require('../src/limits');
+const { execFileSync } = require('child_process');
+const { readLimits, parseLimits } = require('../src/limits');
 const { costOf } = require('../src/pricing');
 
 const NOW = Date.parse('2026-12-07T12:30:00Z');
@@ -73,28 +74,31 @@ test('maliyet ve bilinmeyen model', () => {
   assert.strictEqual(costOf('claude-yeni-9', t), null);
 });
 
-test('limit yanıtı okunur, boş pencereler atlanır', () => {
-  const w = parseWindows({
-    seven_day: { utilization: 12, resets_at: '2026-12-10T00:00:00Z' },
-    five_hour: { utilization: 140, resets_at: null },
-    seven_day_opus: null,
-    extra_usage: { is_enabled: false },
-  });
+test('durum satırı limitleri okunur, eksik pencere atlanır', () => {
+  const w = parseLimits({ seven_day: { used_percentage: 12 }, five_hour: { used_percentage: 140, resets_at: NOW / 1000 } });
   assert.deepStrictEqual(w.map((x) => [x.key, x.percent]), [['five_hour', 100], ['seven_day', 12]]);
+  assert.strictEqual(w[0].resetsAt, new Date(NOW).toISOString());
+  assert.deepStrictEqual(parseLimits(null), []);
 });
 
-test('yeni limits listesi biçimi okunur', () => {
-  const w = parseWindows({
-    five_hour: null,
-    limits: [
-      { kind: 'weekly_scoped', group: 'weekly', percent: 0, scope: { model: { display_name: 'Fable' } } },
-      { kind: 'weekly_all', group: 'weekly', percent: 39, scope: null },
-      { kind: 'session', group: 'session', percent: 7, scope: null },
-    ],
+test('betik yalnız limitleri yazar; süresi geçen pencere gösterilmez', { skip: process.platform !== 'darwin' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meter-sl-'));
+  const script = path.join(dir, 'statusline.sh');
+  fs.copyFileSync(path.join(__dirname, '..', 'scripts', 'statusline.sh'), script);
+  const run = (input) => execFileSync('/bin/sh', [script], { input: JSON.stringify(input), encoding: 'utf8' });
+
+  run({ cwd: '/gizli/proje' });
+  assert.deepStrictEqual(readLimits(dir, NOW).windows, []);
+  assert.ok(readLimits(dir, NOW).calledAt);
+
+  const out = run({
+    cwd: '/gizli/proje',
+    rate_limits: {
+      five_hour: { used_percentage: 23.5, resets_at: NOW / 1000 - 60 },
+      seven_day: { used_percentage: 41.2, resets_at: NOW / 1000 + 3600 },
+    },
   });
-  assert.deepStrictEqual(w.map((x) => [x.label, x.percent]), [
-    ['5 saatlik', 7],
-    ['Haftalık (tüm modeller)', 39],
-    ['Haftalık Fable', 0],
-  ]);
+  assert.strictEqual(out.trim(), '5 saat %24  hafta %41');
+  assert.ok(!fs.readFileSync(path.join(dir, 'limits.json'), 'utf8').includes('gizli'));
+  assert.deepStrictEqual(readLimits(dir, NOW).windows.map((w) => w.key), ['seven_day']);
 });

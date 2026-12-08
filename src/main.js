@@ -4,12 +4,12 @@ const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require
 const fs = require('fs');
 const path = require('path');
 const { Worker } = require('worker_threads');
-const { fetchLimits } = require('./limits');
+const { readLimits } = require('./limits');
 const format = require('./format');
 const icon = require('./icon');
 
 const SCAN_EVERY = 30_000;
-const LIMITS_EVERY = 180_000;
+const STALE_AFTER = 10 * 60_000;
 const WIDTH = 340;
 const isMac = process.platform === 'darwin';
 
@@ -17,12 +17,10 @@ let tray;
 let win;
 let worker;
 let scanning = false;
-let limitsBusy = false;
-let nextLimitsAt = 0;
 let hiddenAt = 0;
 let settings = { show: 'both' }; // both | percent | tokens
 
-const data = { usage: null, progress: null, limits: null, limitsError: null, usageError: null, updatedAt: null };
+const data = { usage: null, progress: null, limits: null, limitsNote: null, usageError: null, updatedAt: null };
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
@@ -32,22 +30,6 @@ function loadSettings() {
   } catch {
     // ilk açılış
   }
-}
-
-// Son bilinen limit saklanır: oturum anahtarının süresi dolunca da görünsün.
-const limitsFile = () => path.join(app.getPath('userData'), 'limits.json');
-
-function loadLimits() {
-  try {
-    data.limits = JSON.parse(fs.readFileSync(limitsFile(), 'utf8'));
-  } catch {
-    // henüz kayıt yok
-  }
-}
-
-function saveLimits() {
-  fs.mkdirSync(app.getPath('userData'), { recursive: true });
-  fs.writeFileSync(limitsFile(), JSON.stringify(data.limits));
 }
 
 function saveSettings() {
@@ -92,21 +74,17 @@ function scan() {
   worker.postMessage('scan');
 }
 
-async function refreshLimits() {
-  if (limitsBusy || Date.now() < nextLimitsAt) return;
-  limitsBusy = true;
-  try {
-    data.limits = { ...(await fetchLimits()), at: Date.now() };
-    data.limitsError = null;
-    saveLimits();
-    nextLimitsAt = Date.now() + LIMITS_EVERY - 1000;
-  } catch (err) {
-    data.limitsError = err.message;
-    nextLimitsAt = Date.now() + Math.max(err.retryAfter * 1000 || 0, 60_000);
-  } finally {
-    limitsBusy = false;
-    render();
-  }
+function limitsNote(calledAt) {
+  if (!isMac) return 'Windows\'ta limit yüzdesi henüz desteklenmiyor.';
+  if (calledAt) return 'Claude Code bağlandı ama henüz limit bilgisi göndermedi.';
+  return 'Limit verisi yok. Terminalde "claude" açıp bir mesaj gönderince gelir.';
+}
+
+function refreshLimits() {
+  const { windows, at, calledAt } = readLimits();
+  data.limits = windows.length ? { windows, at, stale: Date.now() - at > STALE_AFTER } : null;
+  data.limitsNote = windows.length ? null : limitsNote(calledAt);
+  render();
 }
 
 function refresh() {
@@ -126,11 +104,8 @@ function trayImage(percent) {
 
 function render() {
   // 5 saatlik pencere yoksa haftalık limit gösterilir.
-  // Eski bilgide, sıfırlanma zamanı geçmiş pencerenin yüzdesi artık geçersizdir.
-  const stale = Boolean(data.limitsError);
-  const windows = (data.limits ? data.limits.windows : []).filter(
-    (w) => !(stale && w.resetsAt && Date.parse(w.resetsAt) < Date.now()),
-  );
+  const stale = Boolean(data.limits && data.limits.stale);
+  const windows = data.limits ? data.limits.windows : [];
   const main = windows.find((w) => w.key === 'five_hour') || windows.find((w) => w.key === 'seven_day');
   const percent = main ? Math.round(main.percent) : null;
   const today = data.usage && data.usage.today;
@@ -245,7 +220,6 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (isMac) app.dock.hide();
     loadSettings();
-    loadLimits();
     tray = new Tray(trayImage(null));
     createWindow();
     tray.on('click', toggleWindow);
@@ -261,7 +235,6 @@ if (!app.requestSingleInstanceLock()) {
       if (win.isVisible()) placeWindow();
     });
 
-    render();
     refresh();
     setInterval(refresh, SCAN_EVERY);
   });

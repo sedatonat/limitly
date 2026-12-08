@@ -10,7 +10,17 @@ Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Win
 
 ## Veri nereden gelir
 - Token: bu bilgisayardaki Claude Code kayıtları (`~/.claude/projects`). claude.ai sohbetleri ve başka bilgisayarlar dahil değildir.
-- Limit: Claude Code oturum anahtarı okunur ve yalnız `api.anthropic.com`'a gönderilir. Bu uç nokta resmî değildir, haber verilmeden değişebilir.
+- Limit: Claude Code'un durum satırı betiğine verdiği resmî `rate_limits` bilgisi. Uygulama oturum anahtarı okumaz ve internete bağlanmaz.
+
+## Limit yüzdesini bağlamak (Mac)
+1. `scripts/statusline.sh` dosyasını `~/.claude/token-meter/` klasörüne kopyala.
+2. `~/.claude/settings.json` içine ekle (zaten bir `statusLine` varsa üzerine yazma):
+```json
+"statusLine": { "type": "command", "command": "/bin/sh \"$HOME/.claude/token-meter/statusline.sh\"" }
+```
+3. Terminalde `claude` açıp bir mesaj gönder.
+
+Veri yalnız Claude Code çalışırken yenilenir. Claude masaüstü uygulaması durum satırını çalıştırmayabilir. Windows için betik henüz yok.
 
 ## Komutlar
 ```bash

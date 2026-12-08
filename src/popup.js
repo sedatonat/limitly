@@ -29,11 +29,15 @@ function whenText(ms) {
   return new Date(ms).toLocaleString('tr-TR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+function ageText(ms) {
+  const min = Math.round((Date.now() - ms) / 60_000);
+  if (min < 1) return 'az önce';
+  return min < 60 ? `${min} dk önce` : `${whenText(ms)} itibarıyla`;
+}
+
 function renderLimits(data) {
   const nodes = [];
-  const stale = Boolean(data.limitsError);
   for (const w of data.limits ? data.limits.windows : []) {
-    if (stale && w.resetsAt && Date.parse(w.resetsAt) < Date.now()) continue;
     const bar = el('progress', { max: 100, value: w.percent, className: w.percent >= 90 ? 'bad' : w.percent >= 70 ? 'warn' : '' });
     bar.setAttribute('aria-label', w.label);
     nodes.push(
@@ -46,11 +50,8 @@ function renderLimits(data) {
       ),
     );
   }
-  if (stale && nodes.length) {
-    nodes.push(el('p', { className: 'muted' }, `Yüzdeler ${whenText(data.limits.at)} itibarıyla.`));
-  }
-  if (data.limitsError) nodes.push(el('p', { className: 'muted limit' }, data.limitsError));
-  if (!nodes.length) nodes.push(el('p', { className: 'muted limit' }, 'Limitler sorgulanıyor…'));
+  if (data.limits) nodes.push(el('p', { className: 'muted limit' }, `Claude Code'dan, ${ageText(data.limits.at)}`));
+  if (data.limitsNote) nodes.push(el('p', { className: 'muted limit' }, data.limitsNote));
   document.getElementById('limits').replaceChildren(...nodes);
 }
 
@@ -94,14 +95,7 @@ function renderShow(data) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   }
-  const hasPercent = Boolean(
-    data.limits &&
-      data.limits.windows.some(
-        (w) =>
-          (w.key === 'five_hour' || w.key === 'seven_day') &&
-          !(data.limitsError && w.resetsAt && Date.parse(w.resetsAt) < Date.now()),
-      ),
-  );
+  const hasPercent = Boolean(data.limits);
   document.getElementById('show-note').hidden = hasPercent || data.show === 'tokens';
 }
 
