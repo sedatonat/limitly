@@ -9,7 +9,7 @@ const path = require('path');
 
 const LABELS = { five_hour: '5 saatlik', seven_day: 'Haftalık (tüm modeller)' };
 
-const folder = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'token-meter');
+const folder = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'limitjar');
 
 /** { five_hour: { used_percentage, resets_at (saniye) }, seven_day: ... } */
 function parseLimits(body) {

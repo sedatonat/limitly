@@ -1,8 +1,8 @@
 {
-  "name": "claude-token-meter",
-  "productName": "Claude Token Meter",
+  "name": "limitjar",
+  "productName": "LimitJar",
   "version": "0.1.0",
-  "description": "Claude token harcaması ve limit doluluğu: Mac üst barı ve Windows sistem tepsisi",
+  "description": "Yapay zeka token harcaması ve limit doluluğu: Mac üst barı ve Windows sistem tepsisi",
   "main": "src/main.js",
   "private": true,
   "scripts": {
@@ -13,8 +13,8 @@
     "dist:win": "electron-builder --win --x64"
   },
   "build": {
-    "appId": "com.sedatonat.claudetokenmeter",
-    "productName": "Claude Token Meter",
+    "appId": "com.sedatonat.limitjar",
+    "productName": "LimitJar",
     "files": [
       "src/**",
       "package.json"

@@ -119,7 +119,7 @@ function render() {
   }
   if (isMac) tray.setTitle(` ${parts.join(' · ')}`, { fontType: 'monospacedDigit' });
 
-  const tip = ['Claude Token Meter'];
+  const tip = ['LimitJar'];
   if (main) tip.push(`${main.label}: ${stale ? '~' : ''}%${percent}`);
   if (today) tip.push(`Bugün: ${format.tokens(today.total)} token · ${format.money(today.cost)}`);
   tray.setToolTip(tip.join('\n'));

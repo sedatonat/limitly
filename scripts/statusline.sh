@@ -1,5 +1,5 @@
 #!/bin/sh
-# Claude Token Meter durum satırı betiği (Mac).
+# LimitJar durum satırı betiği (Mac).
 # Claude Code'un verdiği bilgiden yalnız "rate_limits" bölümünü bu betiğin
 # klasörüne yazar. Klasör yolu, sohbet veya anahtar saklanmaz; ağ kullanılmaz.
 dir=$(cd "$(dirname "$0")" && pwd) || exit 0

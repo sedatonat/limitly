@@ -1,4 +1,4 @@
-# Claude Token Meter
+# LimitJar
 
 Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Windows sistem tepsisinde gösterir.
 
@@ -13,10 +13,10 @@ Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Win
 - Limit: Claude Code'un durum satırı betiğine verdiği resmî `rate_limits` bilgisi. Uygulama oturum anahtarı okumaz ve internete bağlanmaz.
 
 ## Limit yüzdesini bağlamak (Mac)
-1. `scripts/statusline.sh` dosyasını `~/.claude/token-meter/` klasörüne kopyala.
+1. `scripts/statusline.sh` dosyasını `~/.claude/limitjar/` klasörüne kopyala.
 2. `~/.claude/settings.json` içine ekle (zaten bir `statusLine` varsa üzerine yazma):
 ```json
-"statusLine": { "type": "command", "command": "/bin/sh \"$HOME/.claude/token-meter/statusline.sh\"" }
+"statusLine": { "type": "command", "command": "/bin/sh \"$HOME/.claude/limitjar/statusline.sh\"" }
 ```
 3. Terminalde `claude` açıp bir mesaj gönder.
 
@@ -29,7 +29,7 @@ npm start          # uygulamayı aç
 npm test           # çekirdek testleri
 npm run report     # arayüzsüz özet
 npm run dist:mac   # Mac .dmg  (dist/)
-npm run dist:win   # Windows x64 .zip  (dist/) · açıp "Claude Token Meter.exe" çalıştır
+npm run dist:win   # Windows x64 .zip  (dist/) · açıp "LimitJar.exe" çalıştır
 ```
 
 Paketler imzasızdır: Mac ve Windows ilk açılışta uyarı gösterebilir.
