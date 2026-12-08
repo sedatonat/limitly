@@ -6,8 +6,8 @@ import WidgetKit
 /// Uygulamanın tüm durumu: klasör izni, tarama, limitler, ayarlar.
 @MainActor
 final class Store: ObservableObject {
-    enum Show: String, CaseIterable { case percent, tokens, both }
     enum Theme: String, CaseIterable { case system, light, dark }
+    enum Provider: String, CaseIterable { case claude, codex }
 
     @Published private(set) var folder: URL?
     @Published private(set) var summary: Summary?
@@ -16,26 +16,45 @@ final class Store: ObservableObject {
     @Published private(set) var limits = Limits()
     @Published private(set) var updatedAt: Date?
     @Published private(set) var now = Date()
-    @Published var show: Show { didSet { defaults.set(show.rawValue, forKey: "show") } }
     @Published var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: "theme"); applyTheme() } }
     @Published private(set) var startsAtLogin = SMAppService.mainApp.status == .enabled
+    /// İlk açılış kurulumu bitti mi? Bitmediyse panel karşılama ekranını gösterir.
+    @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
+    /// Panelde hangi araç gösteriliyor.
+    @Published var tab: Provider { didSet { defaults.set(tab.rawValue, forKey: "tab") } }
+    // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
+    @Published private(set) var codexFolder: URL?
+    @Published private(set) var codexSummary: Summary?
+    @Published private(set) var codexLimits = Limits()
 
     private let defaults = UserDefaults.standard
     private let queue = DispatchQueue(label: "limitjar.scan", qos: .utility)
     private var scanner: Scanner?
     private var scanning = false
+    private var codexScanner: Scanner?
+    private var codexScanning = false
     private var lastSave = Date.distantPast
+    private var lastCodexSave = Date.distantPast
     private var lastSnapshot = Data()
     private var timer: Timer?
 
     static let scanEvery: TimeInterval = 30
+    /// Yeni kullanıcının göreceği ekranları denemek için açılış seçenekleri.
+    static let fresh = CommandLine.arguments.contains("-fresh")
+    static let noLimits = CommandLine.arguments.contains("-no-limits")
 
     init() {
-        show = Show(rawValue: defaults.string(forKey: "show") ?? "") ?? .both
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
+        tab = Provider(rawValue: defaults.string(forKey: "tab") ?? "") ?? .claude
+        // Önceki sürümden klasör seçmiş kullanıcı kurulumu görmüş sayılır.
+        onboarded = !Store.fresh && (UserDefaults.standard.bool(forKey: "onboarded") || UserDefaults.standard.data(forKey: "folder") != nil)
         // Açılışta NSApp henüz hazır değil: görünüm bir sonraki turda uygulanır.
         DispatchQueue.main.async { [weak self] in self?.applyTheme() }
-        restoreFolder()
+        // -fresh: ilk kurulumdaki gibi açılır (kayıtlı klasör izinleri kullanılmaz, silinmez).
+        if !Store.fresh {
+            if let url = restoreFolder(key: "folder") { use(url) }
+            if let url = restoreFolder(key: "codexFolder") { useCodex(url) }
+        }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: Store.scanEvery, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
@@ -44,34 +63,51 @@ final class Store: ObservableObject {
 
     // MARK: Klasör izni (App Store kapalı kutusu: kullanıcı ~/.claude klasörünü bir kez seçer)
 
-    private func restoreFolder() {
-        guard let data = defaults.data(forKey: "folder") else { return }
+    private func restoreFolder(key: String) -> URL? {
+        guard let data = defaults.data(forKey: key) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, bookmarkDataIsStale: &stale),
-              url.startAccessingSecurityScopedResource() else { return }
-        if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { defaults.set(fresh, forKey: "folder") }
-        use(url)
+              url.startAccessingSecurityScopedResource() else { return nil }
+        if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) { defaults.set(fresh, forKey: key) }
+        return url
     }
 
-    func chooseFolder() {
+    func chooseFolder(_ provider: Provider = .claude) {
+        let codex = provider == .codex
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.showsHiddenFiles = true
-        panel.directoryURL = SharedPlace.claudeFolder
-        panel.message = "Claude Code klasörünü (.claude) seç. LimitJar yalnız token kayıtlarını ve limit dosyasını okur."
+        panel.directoryURL = SharedPlace.realHome.appendingPathComponent(codex ? ".codex" : ".claude", isDirectory: true)
+        panel.message = codex
+            ? "Codex klasörünü (.codex) seç. LimitJar yalnız token sayılarını ve limit bilgisini okur."
+            : "Claude Code klasörünü (.claude) seç. LimitJar yalnız token kayıtlarını ve limit dosyasını okur."
         panel.prompt = "Bu klasörü kullan"
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, var url = panel.url else { return }
-        if url.lastPathComponent == "projects" { url.deleteLastPathComponent() }
+        if ["projects", "sessions", "archived_sessions"].contains(url.lastPathComponent) { url.deleteLastPathComponent() }
         var stale = false
         guard let data = try? url.bookmarkData(options: .withSecurityScope),
               let scoped = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, bookmarkDataIsStale: &stale),
               scoped.startAccessingSecurityScopedResource() else { return }
-        folder?.stopAccessingSecurityScopedResource()
-        defaults.set(data, forKey: "folder")
-        use(scoped)
+        if codex {
+            codexFolder?.stopAccessingSecurityScopedResource()
+            defaults.set(data, forKey: "codexFolder")
+            useCodex(scoped)
+        } else {
+            folder?.stopAccessingSecurityScopedResource()
+            defaults.set(data, forKey: "folder")
+            use(scoped)
+        }
         refresh()
+    }
+
+    /// Seçilen klasörde Codex kayıtları var mı?
+    var codexFolderLooksRight: Bool {
+        guard let codexFolder else { return false }
+        return ["sessions", "archived_sessions"].contains {
+            FileManager.default.fileExists(atPath: codexFolder.appendingPathComponent($0).path)
+        }
     }
 
     /// Seçilen klasörde Claude Code kayıtları var mı?
@@ -91,13 +127,47 @@ final class Store: ObservableObject {
         }
     }
 
+    private func useCodex(_ url: URL) {
+        codexFolder = url
+        let cache = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("LimitJar/codex-cache.json")
+        let roots = ["sessions", "archived_sessions"].map { url.appendingPathComponent($0) }
+        queue.async { [weak self] in
+            let scanner = Scanner(roots: roots, format: .codex, cacheFile: cache)
+            Task { @MainActor in self?.codexScanner = scanner; self?.scanCodex() }
+        }
+    }
+
     // MARK: Yenileme
 
     func refresh() {
         now = Date()
-        if let folder { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
+        // -no-limits: Claude limit kurulumu yapılmamış gibi göster.
+        if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
         scan()
+        scanCodex()
         writeSnapshot()
+    }
+
+    private func scanCodex() {
+        guard let scanner = codexScanner, !codexScanning else { return }
+        codexScanning = true
+        let shouldSave = Date().timeIntervalSince(lastCodexSave) > 60
+        queue.async { [weak self] in
+            scanner.scan()
+            if shouldSave { try? scanner.save() }
+            let summary = scanner.summary()
+            let rate = scanner.state.rate
+            Task { @MainActor in
+                guard let self else { return }
+                self.codexScanning = false
+                self.codexSummary = summary
+                self.codexLimits = Limits(codex: rate)
+                self.updatedAt = Date()
+                if shouldSave { self.lastCodexSave = Date() }
+                self.writeSnapshot()
+            }
+        }
     }
 
     private func scan() {
@@ -132,11 +202,12 @@ final class Store: ObservableObject {
 
     /// Widget'ın okuduğu küçük özet: yalnız yüzdeler, zamanlar ve bugünkü token toplamı.
     private func writeSnapshot() {
-        let rows = limits.windows.map {
-            LimitRow(id: $0.key, title: $0.title, used: $0.percent, resetsAt: $0.resetsAt?.timeIntervalSince1970, window: $0.length)
+        let rows = (limits.windows + codexLimits.windows).map {
+            LimitRow(id: $0.provider == "Claude" ? $0.key : "codex-\($0.key)", title: $0.title, used: $0.percent,
+                     resetsAt: $0.resetsAt?.timeIntervalSince1970, window: $0.length)
         }
-        let snapshot = Snapshot(rows: rows, measuredAt: limits.at.map { $0.timeIntervalSince1970.rounded() },
-                                todayTokens: summary?.periods["today"].map { Double($0.usage.total) })
+        let snapshot = Snapshot(rows: rows, measuredAt: (limits.at ?? codexLimits.at).map { $0.timeIntervalSince1970.rounded() },
+                                todayTokens: todayTokens.map(Double.init))
         guard let data = try? JSONEncoder().encode(snapshot), data != lastSnapshot else { return }
         var wrote = false
         for url in SharedPlace.snapshotFiles {
@@ -180,17 +251,37 @@ final class Store: ObservableObject {
     /// Son 10 dakikada Fable'ın yanıt verdiği sohbet sayısı.
     var fableChats: Int { summary?.fableChats ?? 0 }
 
-    /// Üst barda bakiye yüzdesi (seçiliyse).
-    var percentText: String? {
-        guard show != .tokens, let remaining else { return nil }
-        return "%\(remaining)"
+    /// Yalnız mağaza görselleri için: Fable uyarısını göster.
+    func showFableForRender(_ chats: Int) { summary?.fableChats = chats }
+
+    /// Claude Code durum satırı kurulumu çalıştı mı? (betik en az bir kez çağrıldı)
+    var claudeLimitReady: Bool { limits.calledAt != nil || limits.main != nil }
+
+    /// Kurulum ekranındayken limit dosyasını sık yokla (adım tamamlanınca ✓ hemen görünsün).
+    func refreshLimits() {
+        now = Date()
+        if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
     }
 
-    /// Üst barda bugünkü token (seçiliyse ya da limit verisi yoksa).
-    var tokenText: String? {
-        guard show != .percent || remaining == nil else { return nil }
-        return summary?.periods["today"].map { Format.tokens(Double($0.usage.total)) } ?? "…"
+    /// Seçili sekmenin verisi (panel için).
+    var tabLimits: Limits { tab == .codex ? codexLimits : limits }
+    var tabSummary: Summary? { tab == .codex ? codexSummary : summary }
+
+    /// Üst barda Claude bakiyesi: "Claude %52" (limit verisi varsa).
+    var claudeText: String? { remaining.map { "Claude %\($0)" } }
+
+    /// Codex limiti (Codex klasörü seçildiyse ve güncel limit bilgisi varsa).
+    var codexRemaining: Int? { codexLimits.main?.remaining }
+
+    /// Üst barda Codex bakiyesi: "Codex %79". Klasör seçili ama güncel limit yoksa "Codex –".
+    var codexText: String? {
+        if let codexRemaining { return "Codex %\(codexRemaining)" }
+        return codexFolder == nil ? nil : "Codex –"
     }
 
-    var menuTitle: String { [percentText, tokenText].compactMap { $0 }.joined(separator: " · ") }
+    /// Bugün Claude ve Codex'te harcanan toplam token (widget için).
+    var todayTokens: Int? {
+        let parts = [summary, codexSummary].compactMap { $0?.periods["today"]?.usage.total }
+        return parts.isEmpty ? nil : parts.reduce(0, +)
+    }
 }

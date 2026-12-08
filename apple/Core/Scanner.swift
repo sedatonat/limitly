@@ -1,8 +1,22 @@
 import Foundation
 
-// Claude Code'un JSONL kayıtlarından token sayımı.
-// Dosyalar bir kez okunur; sonraki taramalar yalnız eklenen satırları okur.
+// Claude Code ve Codex'in JSONL kayıtlarından token sayımı.
+// Claude dosyaları bir kez okunur; sonraki taramalar yalnız eklenen satırları okur.
+// Codex dosyaları zstd ile sıkıştırılmış: değişen dosya baştan açılır.
 // Aynı yanıt birkaç satırda ve devam ettirilen oturumlarda tekrar eder: bir kez sayılır.
+
+enum LogFormat { case claude, codex }
+
+/// Codex'in her yanıtla bildirdiği limit doluluğu.
+struct RateSnapshot: Codable, Equatable {
+    struct Window: Codable, Equatable {
+        var minutes: Int
+        var used: Double
+        var resetsAt: Double?
+    }
+    var time: Double
+    var windows: [Window]
+}
 
 let hourSeconds = 3600.0
 let daySeconds = 86400.0
@@ -45,6 +59,7 @@ struct ScanState: Codable {
     var files: [String: Int64] = [:]            // dosya → okunan son tam satırın sonu
     var buckets: [String: [String: [Int]]] = [:] // saat → model → [girdi, çıktı, önb. yazma, önb. okuma, istek]
     var seen: [String: [Int64]] = [:]           // gün → yanıt kimliklerinin özeti
+    var rate: RateSnapshot?                     // Codex: en son bildirilen limitler
 }
 
 private struct Record {
@@ -60,6 +75,7 @@ final class Scanner {
     static let keepDays = 31.0
 
     let roots: [URL]
+    let format: LogFormat
     let cacheFile: URL?
     let now: () -> Date
     private(set) var state: ScanState
@@ -73,8 +89,9 @@ final class Scanner {
 
     static func isFable(_ model: String) -> Bool { model.contains("fable") }
 
-    init(roots: [URL], cacheFile: URL? = nil, now: @escaping () -> Date = Date.init) {
+    init(roots: [URL], format: LogFormat = .claude, cacheFile: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.roots = roots
+        self.format = format
         self.cacheFile = cacheFile
         self.now = now
         state = ScanState()
@@ -95,11 +112,17 @@ final class Scanner {
         var todo: [(path: String, offset: Int64, size: Int64)] = []
         var alive = Set<String>()
         for root in roots {
-            for (path, size, modified) in Scanner.listLogs(root) where modified >= cutoff {
+            for (path, size, modified) in Scanner.listLogs(root, format) where modified >= cutoff {
                 alive.insert(path)
-                var offset = state.files[path] ?? 0
-                if size < offset { offset = 0 } // dosya yeniden yazılmış
-                if size > offset { todo.append((path, offset, size)) }
+                let known = state.files[path] ?? 0
+                if format == .codex {
+                    // Sıkıştırılmış dosyada kaldığı yerden okunamaz: değiştiyse baştan.
+                    // Daha önce sayılan yanıtlar kimlikleriyle elenir.
+                    if size != known { todo.append((path, 0, size)) }
+                } else {
+                    let offset = size < known ? 0 : known // küçüldüyse yeniden yazılmış
+                    if size > offset { todo.append((path, offset, size)) }
+                }
             }
         }
         for path in state.files.keys where !alive.contains(path) { state.files[path] = nil }
@@ -107,12 +130,12 @@ final class Scanner {
 
         // Dosyalar aynı anda okunur; sonuçlar dosya sırasıyla birleştirilir.
         let total = todo.reduce(0) { $0 + $1.size - $1.offset }
-        var results = [(Int64, [Record])?](repeating: nil, count: todo.count)
+        var results = [(Int64, [Record], RateSnapshot?)?](repeating: nil, count: todo.count)
         let lock = NSLock()
         var done: Int64 = 0
         DispatchQueue.concurrentPerform(iterations: todo.count) { i in
             let t = todo[i]
-            let result = try? Scanner.read(path: t.path, from: t.offset, to: t.size, cutoff: cutoff)
+            let result = try? Scanner.read(path: t.path, from: t.offset, to: t.size, cutoff: cutoff, format: format)
             lock.lock()
             results[i] = result
             done += t.size - t.offset
@@ -122,8 +145,9 @@ final class Scanner {
         }
         for (i, t) in todo.enumerated() {
             // Silinmiş ya da okunamayan dosya: sonraki taramada yeniden denenir.
-            guard let (consumed, records) = results[i] else { continue }
+            guard let (consumed, records, rate) = results[i] else { continue }
             state.files[t.path] = consumed
+            if let rate, rate.time >= (state.rate?.time ?? 0) { state.rate = rate }
             for r in records { add(r) }
             if let last = records.max(by: { $0.time < $1.time }), last.time >= (latest[t.path]?.time ?? 0) {
                 latest[t.path] = (last.model, last.time)
@@ -163,11 +187,15 @@ final class Scanner {
 
     // MARK: Dosyalar
 
-    static func listLogs(_ root: URL) -> [(String, Int64, Date)] {
+    static func listLogs(_ root: URL, _ format: LogFormat = .claude) -> [(String, Int64, Date)] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else { return [] }
         var out: [(String, Int64, Date)] = []
-        for case let url as URL in walker where url.pathExtension == "jsonl" {
+        let wanted = { (url: URL) in
+            format == .claude ? url.pathExtension == "jsonl"
+                              : url.lastPathComponent.hasSuffix(".jsonl") || url.lastPathComponent.hasSuffix(".jsonl.zst")
+        }
+        for case let url as URL in walker where wanted(url) {
             guard let v = try? url.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }
             out.append((url.path, Int64(v.fileSize ?? 0), v.contentModificationDate ?? .distantPast))
         }
@@ -175,45 +203,71 @@ final class Scanner {
     }
 
     /// Tamamlanmış satırları işler; son tam satırın bittiği konumu döndürür.
-    private static func read(path: String, from offset: Int64, to size: Int64, cutoff: Date) throws -> (Int64, [Record]) {
-        let handle = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
-        defer { try? handle.close() }
-        try handle.seek(toOffset: UInt64(offset))
+    private static func read(path: String, from offset: Int64, to size: Int64, cutoff: Date,
+                             format: LogFormat) throws -> (Int64, [Record], RateSnapshot?) {
         var records: [Record] = []
-        var pos = offset
-        var consumed = offset
-        var rest = Data()
+        var context = CodexContext(session: path)
         let limit = cutoff.timeIntervalSince1970
+        var lines = LineSplitter(start: offset)
+        let handle = { (line: UnsafeRawBufferPointer) in
+            switch format {
+            case .claude: parseClaude(line, limit, &records)
+            case .codex: parseCodex(line, limit, &records, &context)
+            }
+        }
 
+        if path.hasSuffix(".zst") {
+            guard try Zstd.stream(URL(fileURLWithPath: path), { lines.feed($0, handle) }) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            return (size, records, context.rate) // sıkıştırılmış dosyada konum: dosya boyu
+        }
+
+        let file = try FileHandle(forReadingFrom: URL(fileURLWithPath: path))
+        defer { try? file.close() }
+        try file.seek(toOffset: UInt64(offset))
+        var pos = offset
         while pos < size {
             let want = Int(min(1 << 20, size - pos))
-            guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else { break }
-            let n = chunk.count
-            chunk.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-                let base = raw.baseAddress!
-                var start = 0
-                while start < n, let p = memchr(base + start, 10, n - start) {
-                    let nl = base.distance(to: UnsafeRawPointer(p))
-                    if rest.isEmpty {
-                        parse(UnsafeRawBufferPointer(start: base + start, count: nl - start), limit, &records)
-                    } else {
-                        rest.append(base.assumingMemoryBound(to: UInt8.self) + start, count: nl - start)
-                        rest.withUnsafeBytes { parse($0, limit, &records) }
-                        rest.removeAll(keepingCapacity: true)
-                    }
-                    start = nl + 1
-                    consumed = pos + Int64(start)
+            guard let chunk = try file.read(upToCount: want), !chunk.isEmpty else { break }
+            chunk.withUnsafeBytes { lines.feed($0, handle) }
+            pos += Int64(chunk.count)
+        }
+        return (lines.consumed, records, context.rate)
+    }
+
+    /// Parçaları satırlara böler; yarım kalan son satırı bir sonraki parçaya saklar.
+    private struct LineSplitter {
+        var consumed: Int64
+        private var pos: Int64
+        private var rest = Data()
+
+        init(start: Int64) { consumed = start; pos = start }
+
+        mutating func feed(_ raw: UnsafeRawBufferPointer, _ handle: (UnsafeRawBufferPointer) -> Void) {
+            guard let base = raw.baseAddress else { return }
+            let n = raw.count
+            var start = 0
+            while start < n, let p = memchr(base + start, 10, n - start) {
+                let nl = base.distance(to: UnsafeRawPointer(p))
+                if rest.isEmpty {
+                    handle(UnsafeRawBufferPointer(start: base + start, count: nl - start))
+                } else {
+                    rest.append(base.assumingMemoryBound(to: UInt8.self) + start, count: nl - start)
+                    rest.withUnsafeBytes { handle($0) }
+                    rest.removeAll(keepingCapacity: true)
                 }
-                if start < n { rest.append(base.assumingMemoryBound(to: UInt8.self) + start, count: n - start) }
+                start = nl + 1
+                consumed = pos + Int64(start)
             }
+            if start < n { rest.append(base.assumingMemoryBound(to: UInt8.self) + start, count: n - start) }
             pos += Int64(n)
         }
-        return (consumed, records)
     }
 
     private static let needle = Array("\"usage\"".utf8)
 
-    private static func parse(_ line: UnsafeRawBufferPointer, _ limit: Double, _ out: inout [Record]) {
+    private static func parseClaude(_ line: UnsafeRawBufferPointer, _ limit: Double, _ out: inout [Record]) {
         guard line.count > needle.count,
               memmem(line.baseAddress, line.count, needle, needle.count) != nil,
               let o = try? JSONSerialization.jsonObject(with: Data(line), options: []) as? [String: Any],
@@ -235,6 +289,66 @@ final class Scanner {
             model: model,
             hash: hash,
             tokens: [int("input_tokens"), int("output_tokens"), int("cache_creation_input_tokens"), int("cache_read_input_tokens"), 1],
+            time: ts))
+    }
+
+    // MARK: Codex
+
+    /// Bir Codex dosyası okunurken taşınan bilgi: oturum, o anki model, son limitler.
+    private struct CodexContext {
+        var session: String
+        var model = "gpt"
+        var rate: RateSnapshot?
+    }
+
+    private static let codexMarks = ["\"token_count\"", "\"turn_context\"", "\"thread_settings_applied\"", "\"session_meta\""].map { Array($0.utf8) }
+
+    /// Codex satırları: session_meta (oturum), turn_context / thread_settings_applied (model),
+    /// token_count (yanıt başına token ve o anki limitler).
+    private static func parseCodex(_ line: UnsafeRawBufferPointer, _ limit: Double, _ out: inout [Record], _ ctx: inout CodexContext) {
+        guard codexMarks.contains(where: { memmem(line.baseAddress, line.count, $0, $0.count) != nil }),
+              let o = try? JSONSerialization.jsonObject(with: Data(line), options: []) as? [String: Any],
+              let p = o["payload"] as? [String: Any]
+        else { return }
+        let kind = o["type"] as? String
+
+        if kind == "session_meta" {
+            if let id = p["id"] as? String { ctx.session = id }
+            return
+        }
+        if kind == "turn_context" {
+            if let model = p["model"] as? String { ctx.model = model }
+            return
+        }
+        guard kind == "event_msg", let event = p["type"] as? String else { return }
+        if event == "thread_settings_applied" {
+            if let model = (p["thread_settings"] as? [String: Any])?["model"] as? String { ctx.model = model }
+            return
+        }
+        guard event == "token_count", let stamp = o["timestamp"] as? String, let ts = parseTime(stamp) else { return }
+
+        if let r = p["rate_limits"] as? [String: Any], (r["limit_id"] as? String ?? "codex") == "codex" {
+            let windows = ["primary", "secondary"].compactMap { key -> RateSnapshot.Window? in
+                guard let w = r[key] as? [String: Any], let used = w["used_percent"] as? NSNumber,
+                      let minutes = w["window_minutes"] as? NSNumber else { return nil }
+                return .init(minutes: minutes.intValue, used: used.doubleValue, resetsAt: (w["resets_at"] as? NSNumber)?.doubleValue)
+            }
+            if !windows.isEmpty, ts >= (ctx.rate?.time ?? 0) { ctx.rate = RateSnapshot(time: ts, windows: windows) }
+        }
+
+        guard ts >= limit, let info = p["info"] as? [String: Any],
+              let last = info["last_token_usage"] as? [String: Any],
+              let total = (info["total_token_usage"] as? [String: Any])?["total_tokens"] as? NSNumber
+        else { return }
+        let int = { (key: String) in (last[key] as? NSNumber)?.intValue ?? 0 }
+        let cached = int("cached_input_tokens")
+        out.append(Record(
+            hour: Int(floor(ts / hourSeconds)),
+            day: Int(floor(ts / daySeconds)),
+            model: ctx.model,
+            // Oturumdaki birikmiş toplam her yanıtta artar: yanıtı tek başına tanımlar.
+            hash: fnv("codex:\(ctx.session):\(total.int64Value)"),
+            tokens: [max(0, int("input_tokens") - cached), int("output_tokens"), int("cache_write_input_tokens"), cached, 1],
             time: ts))
     }
 

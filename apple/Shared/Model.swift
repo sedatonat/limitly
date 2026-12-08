@@ -56,10 +56,14 @@ struct Snapshot: Codable {
 }
 
 /// Uygulama ile widget'ın paylaştığı özet dosyası.
-/// App Store sürümünde ortak alan (App Group) kullanılır; o kayıtlı değilken
-/// ~/.claude/limitjar klasörü (widget'ın geçici okuma izniyle).
+/// Ortak alan (App Group) kullanılır. Mac'te ekip kimliğiyle başlayan grup adı
+/// geliştirici hesabında kayıt gerektirmez; iPhone'da "group." adı kayıt ister.
 enum SharedPlace {
+    #if os(macOS)
+    static let group = "AM5TRWBH6U.com.sedatonat.limitjar"
+    #else
     static let group = "group.com.sedatonat.limitjar"
+    #endif
 
     /// Korumalı alanda NSHomeDirectory() kendi kutusunu verir; gerçek ev klasörü gerekir.
     static var realHome: URL {

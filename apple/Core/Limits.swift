@@ -8,10 +8,11 @@ struct LimitWindow: Equatable {
     let key: String          // five_hour | seven_day
     let percent: Double      // kullanılan, 0...100
     let resetsAt: Date?
+    var provider = "Claude"
 
     var remaining: Int { 100 - Int(percent.rounded()) }
     var length: Double { key == "five_hour" ? 5 * hourSeconds : 7 * daySeconds }
-    var title: String { key == "five_hour" ? "Claude 5 saatlik" : "Claude haftalık" }
+    var title: String { key == "five_hour" ? "\(provider) 5 saatlik" : "\(provider) haftalık" }
     var balance: String { key == "five_hour" ? "5 saatlik bakiye" : "Haftalık bakiye" }
 }
 
@@ -39,6 +40,24 @@ struct Limits: Equatable {
         let mtime = { (url: URL) in try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
         let windows = (try? Data(contentsOf: file)).map { parse($0, now: now) } ?? []
         return Limits(windows: windows, at: mtime(file), calledAt: mtime(folder.appendingPathComponent("last-call")))
+    }
+}
+
+extension Limits {
+    /// Codex limitleri: Codex her yanıtta kayda yazar (5 saat = 300 dk, hafta = 10080 dk).
+    init(codex rate: RateSnapshot?, now: Date = Date()) {
+        self.init()
+        guard let rate else { return }
+        at = Date(timeIntervalSince1970: rate.time)
+        calledAt = at
+        windows = rate.windows.compactMap { w in
+            let key = w.minutes == 300 ? "five_hour" : w.minutes == 10080 ? "seven_day" : nil
+            guard let key else { return nil }
+            let resets = w.resetsAt.map { Date(timeIntervalSince1970: $0) }
+            if let resets, resets < now { return nil } // süresi geçmiş pencere gösterilmez
+            return LimitWindow(key: key, percent: min(max(w.used, 0), 100), resetsAt: resets, provider: "Codex")
+        }
+        .sorted { $0.key < $1.key }
     }
 }
 

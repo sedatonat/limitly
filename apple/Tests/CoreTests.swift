@@ -181,4 +181,76 @@ final class CoreTests: XCTestCase {
         lines.append("days " + summary.days.map { String($0.total) }.joined(separator: " "))
         try lines.joined(separator: "\n").appending("\n").write(toFile: "/tmp/limitjar-swift-sum.txt", atomically: true, encoding: .utf8)
     }
+
+    // MARK: Codex
+
+    /// Gerçek Codex biçiminde 5 satır (zstd -19 ile sıkıştırılmış): oturum, model,
+    /// iki yanıt ve aynı yanıtın tekrarı. Zamanlar `now`a göre (12:20 ve 12:25).
+    private static let codexZst = Data(base64Encoded: "KLUv/WQQBeUKADbTOR1gTR5DiMMmW9NEHSWxSgVqEMxfHtIUNAIVQcYABi8AMgAwAPvgTtg+R6PE1UXrvmWbFLq3L9uukl+0CmYOMDNmplKiwIpKyqJYLdsq3XtL+DsJzp0W3VO6mHA67aAMl+1nP1pF6soSWMpXxrKN/aj8j/RPyrTZOJ8Az7NVvgDCLNqEWBbNNF3ba3ckjZOwqYs20o8y/lDC2Ppds+h5d3HRwwvxeoca2usG45hFzJzY+jt1NiOKCWqpwiqsFaMz17P4YGBOSb1JmXY2DNayHAqJ7bvm396N9zsTygahb0LIIg6oAdufAS8ggCIxsvXiFFpQ3KNJ6Mxqz9jYIQ/mMZUpZ2nSGzWcQqCefp8duAkvT+PoX3BhLKgFlAaesFBze7bPSrNUaElHFEAWbhx5+tblyoWNhICmv6MGawLpYknXRNIAvOOqJPcshkxUCWgGwCN1t6zIltlwBlMHFR8=")!
+    private static let codexPlain = #"""
+{"timestamp":"2026-12-07T12:00:00.000Z","type":"session_meta","payload":{"id":"S1","cwd":"/tmp"}}
+{"timestamp":"2026-12-07T12:00:01.000Z","type":"turn_context","payload":{"turn_id":"t1","model":"gpt-5.6-sol"}}
+{"timestamp":"2026-12-07T12:20:00.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"total_tokens":1050},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"total_tokens":1050}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":32.0,"window_minutes":300,"resets_at":1796653800},"secondary":{"used_percent":21.0,"window_minutes":10080,"resets_at":1796905800}}}}
+{"timestamp":"2026-12-07T12:20:00.500Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"total_tokens":1050},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50,"total_tokens":1050}},"rate_limits":null}}
+{"timestamp":"2026-12-07T12:25:00.000Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1500,"cached_input_tokens":800,"output_tokens":70,"total_tokens":1570},"last_token_usage":{"input_tokens":500,"cached_input_tokens":0,"output_tokens":20,"total_tokens":520}},"rate_limits":{"limit_id":"codex","primary":{"used_percent":40.0,"window_minutes":300,"resets_at":1796653800},"secondary":{"used_percent":22.0,"window_minutes":10080,"resets_at":1796905800}}}}
+"""#
+
+    private func codexSetup() throws -> (root: URL, scanner: () -> Scanner) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = dir.appendingPathComponent("sessions/2026/12/07")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let now = self.now
+        return (root, { Scanner(roots: [dir.appendingPathComponent("sessions")], format: .codex,
+                                cacheFile: dir.appendingPathComponent("codex.json"), now: { now }) })
+    }
+
+    func testCodexCompressedLogTokensModelAndLimits() throws {
+        let (root, make) = try codexSetup()
+        try Self.codexZst.write(to: root.appendingPathComponent("rollout-a.jsonl.zst"))
+        let s = make(); s.scan()
+        let today = s.summary().periods["today"]!
+        XCTAssertEqual(today.usage.requests, 2)                  // tekrar eden yanıt bir kez
+        XCTAssertEqual(today.usage.total, 1570)
+        XCTAssertEqual(today.usage.read, 800)                    // önbellekten okunan girdi ayrı
+        XCTAssertEqual(today.models.map(\.model), ["gpt-5.6-sol"])
+        XCTAssertEqual(s.state.rate?.windows.first?.used, 40)    // en son bildirilen limit
+
+        let limits = Limits(codex: s.state.rate, now: now)
+        XCTAssertEqual(limits.windows.map(\.key), ["five_hour", "seven_day"])
+        XCTAssertEqual(limits.main?.remaining, 60)
+        XCTAssertEqual(limits.main?.title, "Codex 5 saatlik")
+        XCTAssertTrue(Limits(codex: s.state.rate, now: now.addingTimeInterval(4 * daySeconds)).windows.isEmpty)
+
+        // Aynı oturumun sıkıştırılmamış kopyası ve önbellekten açılış: yeniden sayılmaz.
+        try write(Self.codexPlain, root.appendingPathComponent("rollout-a.jsonl"))
+        s.scan()
+        XCTAssertEqual(s.summary().periods["today"]!.usage.requests, 2)
+        try s.save()
+        let again = make(); again.scan()
+        XCTAssertEqual(again.summary().periods["today"]!.usage.total, 1570)
+        XCTAssertEqual(again.state.rate?.windows.first?.used, 40)
+    }
+
+    func testCodexHalfWrittenCompressedFileIsSafe() throws {
+        let (root, make) = try codexSetup()
+        let file = root.appendingPathComponent("rollout-b.jsonl.zst")
+        try Self.codexZst.prefix(Self.codexZst.count - 40).write(to: file)
+        let s = make(); s.scan()
+        XCTAssertLessThanOrEqual(s.summary().periods["today"]!.usage.requests, 2)
+        try Self.codexZst.write(to: file)   // Codex yazmayı bitirdi
+        s.scan()
+        XCTAssertEqual(s.summary().periods["today"]!.usage.requests, 2)
+    }
+
+    /// Gerçek ~/.codex kayıtlarıyla deneme (yalnız TEST_RUNNER_LIMITJAR_CODEX=1 ile çalıştırılınca).
+    func testRealCodexLogs() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["LIMITJAR_CODEX"] == "1")
+        let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
+        let s = Scanner(roots: [home.appendingPathComponent("sessions"), home.appendingPathComponent("archived_sessions")], format: .codex)
+        let start = Date(); s.scan(); let took = Date().timeIntervalSince(start)
+        let m = s.summary().periods["month"]!
+        let text = "sure \(took)\nistek \(m.usage.requests)\ntoplam \(m.usage.total)\n" +
+            m.models.map { "\($0.model) \($0.usage.total)" }.joined(separator: "\n") + "\nlimit \(String(describing: s.state.rate))\n"
+        try text.write(toFile: "/tmp/limitjar-codex.txt", atomically: true, encoding: .utf8)
+    }
 }

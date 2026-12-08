@@ -9,8 +9,8 @@ settings:
     MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "-"
-    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: "Apple Development"
+    DEVELOPMENT_TEAM: AM5TRWBH6U
     ENABLE_HARDENED_RUNTIME: YES
 targets:
   # Mac: üst bar uygulaması + widget (App Store'a giden tek uygulama)
@@ -21,7 +21,10 @@ targets:
       - Shared
       - Core
       - Mac
+      - path: Vendor/zstd
+        excludes: ["LICENSE", "KAYNAK.txt"]
       - App/Assets.xcassets
+      - Privacy/PrivacyInfo.xcprivacy
       - path: ../scripts/statusline.sh
         buildPhase: resources
     dependencies:
@@ -32,6 +35,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sedatonat.limitjar
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Mac.entitlements
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/Vendor/CZstd
+        GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "ZSTD_DISABLE_ASM=1"]
     info:
       path: Generated/Mac.plist
       properties:
@@ -48,7 +53,7 @@ targets:
   Phone:
     type: application
     platform: iOS
-    sources: [Shared, App]
+    sources: [Shared, App, Privacy/PrivacyInfo.xcprivacy]
     dependencies:
       - target: Widget_iOS
     settings:
@@ -68,7 +73,7 @@ targets:
   Widget:
     type: app-extension
     platform: [iOS, macOS]
-    sources: [Shared, Extension]
+    sources: [Shared, Extension, Privacy/PrivacyInfo.xcprivacy]
     settings:
       base:
         PRODUCT_NAME: LimitJarWidget
@@ -86,8 +91,15 @@ targets:
   CoreTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Core, Tests, Shared/Alert.swift]
+    sources:
+      - Core
+      - Tests
+      - Shared/Alert.swift
+      - path: Vendor/zstd
+        excludes: ["LICENSE", "KAYNAK.txt"]
     settings:
       base:
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/Vendor/CZstd
+        GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "ZSTD_DISABLE_ASM=1"]
         PRODUCT_BUNDLE_IDENTIFIER: com.sedatonat.limitjar.tests
         GENERATE_INFOPLIST_FILE: YES

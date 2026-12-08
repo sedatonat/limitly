@@ -60,10 +60,17 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if !store.onboarded { Welcome() } else { main }
+    }
+
+    @ViewBuilder private var main: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            if store.fableChats > 0 { fableNote }
-            limitSection
+            Segment(options: [(Store.Provider.claude, "Claude", "Claude aboneliği (Claude Code)"),
+                              (.codex, "Codex", "ChatGPT aboneliği (Codex)")],
+                    selection: $store.tab, wide: true)
+            if store.tab == .claude && store.fableChats > 0 { fableNote }
+            if store.tab == .codex { codexLimitSection } else { limitSection }
             Divider().overlay(Ink.track).padding(.vertical, 2)
             usageSection
             if settingsOpen { settings }
@@ -106,7 +113,7 @@ struct PanelView: View {
                 Button("Klasörü seç") { store.chooseFolder() }.buttonStyle(Pill())
             }
         } else if let main = store.limits.main {
-            limit(main)
+            limit(main, store.limits)
         } else {
             Note {
                 Text(store.limits.calledAt == nil
@@ -126,8 +133,25 @@ struct PanelView: View {
         }
     }
 
-    @ViewBuilder private func limit(_ main: LimitWindow) -> some View {
-        let pace = Pace(window: main, at: store.limits.at, now: store.now)
+    @ViewBuilder private var codexLimitSection: some View {
+        if store.codexFolder == nil || !store.codexFolderLooksRight {
+            Note {
+                Text(store.codexFolder == nil
+                     ? "Codex kullanıyorsan .codex klasörünü bir kez seç. LimitJar oradan yalnız token sayılarını ve limit bilgisini okur."
+                     : "Seçilen klasörde Codex kayıtları yok. Ev klasöründeki .codex klasörünü seç.")
+                Button("Codex klasörünü seç") { store.chooseFolder(.codex) }.buttonStyle(Pill())
+            }
+        } else if let main = store.codexLimits.main {
+            limit(main, store.codexLimits)
+        } else {
+            Note {
+                Text("Güncel Codex limit bilgisi yok. Codex limitini her yanıtla birlikte kaydeder: Codex'te bir mesaj gönderince burada görünür.")
+            }
+        }
+    }
+
+    @ViewBuilder private func limit(_ main: LimitWindow, _ limits: Limits) -> some View {
+        let pace = Pace(window: main, at: limits.at, now: store.now)
         let alert = Alert(remaining: main.remaining)
         let level = alert == .bad ? Ink.bad : alert == .warn || pace.state == .short ? Ink.warn : Ink.accent
 
@@ -163,7 +187,7 @@ struct PanelView: View {
             Text("Yetmesi için \(main.key == "seven_day" ? "günlük harcamayı" : "harcamayı") yaklaşık %\(pace.cut) azalt.")
                 .foregroundStyle(Ink.soft)
         }
-        ForEach(store.limits.windows.filter { $0 != main }, id: \.key) { w in
+        ForEach(limits.windows.filter { $0 != main }, id: \.key) { w in
             labelled(w.balance, "%\(w.remaining)")
         }
     }
@@ -180,7 +204,7 @@ struct PanelView: View {
     // MARK: Kullanım
 
     @ViewBuilder private var usageSection: some View {
-        let current = store.summary?.periods[period]
+        let current = store.tabSummary?.periods[period]
         HStack {
             Menu {
                 ForEach(periods, id: \.key) { p in Button(p.title) { period = p.key } }
@@ -199,8 +223,8 @@ struct PanelView: View {
         }
         if let current {
             ModelRows(period: current)
-            if let days = store.summary?.days { WeekChart(days: days) }
-        } else if store.folder != nil {
+            if let days = store.tabSummary?.days { WeekChart(days: days) }
+        } else if (store.tab == .codex ? store.codexFolder : store.folder) != nil {
             Text(store.scanError ?? "Kayıtlar okunuyor…\(store.progress.map { " %\(Int($0 * 100))" } ?? "")")
                 .foregroundStyle(Ink.soft)
         }
@@ -210,13 +234,11 @@ struct PanelView: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Üst barda göster").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.soft)
-            Segment(options: [(Store.Show.percent, "%", "Yalnız bakiye"), (.tokens, "Token", "Yalnız bugünkü token"),
-                              (.both, "İkisi de", "Bakiye ve token")],
-                    selection: $store.show, wide: true)
             Toggle("Bilgisayar açılınca başlat", isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
                 .toggleStyle(.switch).controlSize(.small)
             Button("Claude klasörünü değiştir") { store.chooseFolder() }.buttonStyle(Pill())
+            Button(store.codexFolder == nil ? "Codex klasörünü seç" : "Codex klasörünü değiştir") { store.chooseFolder(.codex) }
+                .buttonStyle(Pill())
             Button("LimitJar'dan çık") { NSApp.terminate(nil) }.buttonStyle(Pill())
         }
         .padding(.top, 10)
@@ -239,7 +261,7 @@ struct PanelView: View {
     private var status: String {
         guard let updated = store.updatedAt else { return "" }
         var text = "Güncellendi \(updated.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Format.locale)))"
-        if let at = store.limits.at {
+        if let at = store.tabLimits.at {
             let minutes = Int(store.now.timeIntervalSince(at) / 60)
             text += " · limit " + (minutes < 1 ? "az önce" : minutes < 60 ? "\(minutes) dk önce" : Format.when(at, now: store.now))
         }
@@ -255,6 +277,102 @@ struct PanelView: View {
         let minutes = max(0, Int((seconds / 60).rounded()))
         let d = minutes / 1440, h = minutes % 1440 / 60
         return d > 0 ? "\(d)g \(h)sa" : h > 0 ? "\(h)sa \(minutes % 60)dk" : "\(minutes)dk"
+    }
+}
+
+// MARK: Karşılama
+
+/// İlk açılış: üç adım tek yerde, biten adımın yanında ✓.
+struct Welcome: View {
+    @EnvironmentObject private var store: Store
+    @State private var codexSkipped = false
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("LimitJar").font(.system(size: 15, weight: .bold))
+                Spacer()
+                Segment(options: [(Store.Theme.system, "Oto", "Bilgisayarın ayarını izle"),
+                                  (.light, "☀︎", "Gündüz modu"), (.dark, "☾", "Gece modu")],
+                        selection: $store.theme)
+            }
+            Text("Hoş geldin!").font(.system(size: 22, weight: .heavy))
+            Text("Claude ve Codex limitini üst barda görmek için üç kısa adım var. Hepsini bir kez yapman yeterli.")
+                .foregroundStyle(Ink.soft)
+                .fixedSize(horizontal: false, vertical: true)
+
+            step(1, "Claude klasörünü seç", done: store.folderLooksRight,
+                 detail: "Açılan pencerede .claude hazır seçili gelir; \"Bu klasörü kullan\"a bas. Token kullanımın hemen görünür.") {
+                Button(store.folder == nil ? "Klasörü seç" : "Başka klasör seç") { store.chooseFolder() }.buttonStyle(Pill())
+            }
+            step(2, "Codex klasörünü seç", done: store.codexFolderLooksRight, skipped: codexSkipped && !store.codexFolderLooksRight,
+                 detail: "Codex (ChatGPT) kullanıyorsan .codex klasörünü seç. Codex limiti ayrıca kurulum istemez.") {
+                HStack(spacing: 6) {
+                    Button(store.codexFolder == nil ? "Klasörü seç" : "Başka klasör seç") { store.chooseFolder(.codex) }.buttonStyle(Pill())
+                    if store.codexFolder == nil {
+                        Button("Kullanmıyorum") { codexSkipped = true }.buttonStyle(Pill())
+                    }
+                }
+            }
+            step(3, "Claude limitini bağla", done: store.claudeLimitReady,
+                 detail: "Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas, sonra Claude Code'a bir mesaj gönder.") {
+                Button(copied ? "Kopyalandı — Terminal'e yapıştır" : "Kurulum komutunu kopyala") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Setup.command, forType: .string)
+                    copied = true
+                }
+                .buttonStyle(Pill())
+                .disabled(!store.folderLooksRight)
+            }
+
+            Button {
+                store.onboarded = true
+            } label: {
+                Text(allDone ? "Başla" : "Şimdilik geç, sonra yaparım")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(allDone ? Ink.bg : Ink.ink)
+                    .frame(maxWidth: .infinity)
+                    .padding(8)
+                    .background(allDone ? Ink.accent : Ink.card, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
+        }
+        // Adımlar başka yerde (Terminal, Claude Code) tamamlanıyor: birkaç saniyede bir yokla.
+        .task {
+            while !Task.isCancelled {
+                store.refreshLimits()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+
+    private var allDone: Bool {
+        store.folderLooksRight && store.claudeLimitReady && (store.codexFolderLooksRight || codexSkipped)
+    }
+
+    private func step<Action: View>(_ n: Int, _ title: String, done: Bool, skipped: Bool = false, detail: String,
+                                    @ViewBuilder action: () -> Action) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            ZStack {
+                Circle().fill(done ? Ink.accent : Ink.card)
+                Text(done ? "✓" : skipped ? "–" : "\(n)")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(done ? Ink.bg : Ink.soft)
+            }
+            .frame(width: 24, height: 24)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).bold().foregroundStyle(skipped ? Ink.soft : Ink.ink)
+                if !done && !skipped {
+                    Text(detail).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+                    action()
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(n). adım: \(title)\(done ? ", tamamlandı" : skipped ? ", atlandı" : "")")
     }
 }
 
@@ -306,8 +424,13 @@ struct ModelRows: View {
         return "%" + n.formatted(.number.precision(.fractionLength(0...(n < 10 ? 1 : 0))).locale(Format.locale))
     }
 
-    /// "claude-sonnet-5-5-20261001" → "Sonnet 5.5"
+    /// "claude-sonnet-5-5-20261001" → "Sonnet 5.5" · "gpt-5.6-sol" → "GPT-5.6 Sol"
     static func name(_ id: String) -> String {
+        if id.hasPrefix("gpt-") {
+            let parts = id.dropFirst(4).split(separator: "-")
+            guard let version = parts.first else { return "GPT" }
+            return (["GPT-\(version)"] + parts.dropFirst().map { $0.prefix(1).uppercased() + $0.dropFirst() }).joined(separator: " ")
+        }
         var s = id.replacingOccurrences(of: "^claude-", with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: "-\\d{8}$", with: "", options: .regularExpression)
         let parts = s.split(separator: "-")

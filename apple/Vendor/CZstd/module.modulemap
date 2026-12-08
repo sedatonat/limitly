@@ -1,0 +1,6 @@
+// Swift için zstd köprüsü. Ayrı klasörde: zstd'nin kendi C dosyaları zstd.h'ı
+// modül olarak değil, düz metin olarak (iç tanımlarıyla) okumalı.
+module CZstd {
+    header "CZstd.h"
+    export *
+}

@@ -17,14 +17,26 @@ struct LimitJarMac: App {
         } label: {
             // Uyarı varsa halka ve yüzde renkli bir hapın içinde; yoksa sistem renginde.
             let alert = Alert(remaining: store.remaining)
+            let codexAlert = Alert(remaining: store.codexRemaining)
             // Bir sohbet şu an Fable ile çalışıyorsa en solda mor "Fable" hapı.
             if store.fableChats > 0 { Image(nsImage: RingIcon.fable(chats: store.fableChats)) }
             if alert == .none {
                 Image(nsImage: RingIcon.image(remaining: store.remaining))
-                if !store.menuTitle.isEmpty { Text(store.menuTitle).monospacedDigit() }
             } else {
-                Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, text: store.percentText, alert: alert))
-                if let tokens = store.tokenText { Text(tokens).monospacedDigit() }
+                Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, text: store.claudeText, alert: alert))
+            }
+            // Claude ve Codex ayrı ayrı; token üst barda gösterilmez (panelde var).
+            let text = [alert == .none ? store.claudeText : nil, codexAlert == .none ? store.codexText : nil]
+                .compactMap { $0 }.joined(separator: " · ")
+            // Kurulum bitmeden üst barda davet: yeni kullanıcı nereye tıklayacağını bilsin.
+            if !store.onboarded {
+                Text("LimitJar'ı kur")
+            } else if !text.isEmpty {
+                Text(text).monospacedDigit()
+            }
+            // Codex limiti de dolmak üzereyse kendi renkli hapı.
+            if codexAlert != .none, let codex = store.codexText {
+                Image(nsImage: RingIcon.tag(codex, alert: codexAlert))
             }
         }
         .menuBarExtraStyle(.window)
@@ -58,13 +70,51 @@ enum PanelRender {
             }
             // Üst bar uyarısı örnekleri (bakiye %30 sarı, %10 kırmızı; normal %52).
             for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
-                                  ("ustbar-sari", RingIcon.pill(remaining: 30, text: "%30", alert: .warn)),
-                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "%10", alert: .bad)),
+                                  ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude %30", alert: .warn)),
+                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude %10", alert: .bad)),
                                   ("ustbar-fable", RingIcon.fable(chats: 1))] {
                 let size = NSSize(width: image.size.width * 3, height: image.size.height * 3)
                 let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
                 if let tiff = big.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
                     try? png.write(to: folder.appendingPathComponent("\(name).png"))
+                }
+            }
+            // Mağaza görselleri: gerçek AppKit kontrolleriyle, 3x, seçili Claude klasörüne.
+            if let claude = store.folder {
+                let out = claude.appendingPathComponent("limitjar/render", isDirectory: true)
+                try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+                for (name, appearance, settings, fable) in [("magaza-gece", NSAppearance.Name.darkAqua, false, false),
+                                                           ("magaza-gunduz", .aqua, false, false),
+                                                           ("magaza-fable", .darkAqua, false, true)] {
+                    store.showFableForRender(fable ? 1 : 0)
+                    NSApp.appearance = NSAppearance(named: appearance)
+                    let host = NSHostingView(rootView: PanelView(still: true, settingsOpen: settings).environmentObject(store))
+                    host.appearance = NSAppearance(named: appearance)
+                    let fit = host.fittingSize
+                    host.frame = NSRect(origin: .zero, size: fit)
+                    let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+                    window.contentView = host
+                    window.appearance = NSAppearance(named: appearance)
+                    host.layoutSubtreeIfNeeded()
+                    try? await Task.sleep(for: .milliseconds(600))
+                    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(fit.width * 3), pixelsHigh: Int(fit.height * 3),
+                                               bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                               colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+                    rep.size = fit
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name).png"))
+                }
+                for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
+                                      ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude %30", alert: .warn)),
+                                      ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude %10", alert: .bad)),
+                                      ("ustbar-codex-sari", RingIcon.tag("Codex %30", alert: .warn)),
+                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex %10", alert: .bad)),
+                                      ("ustbar-fable", RingIcon.fable(chats: 1))] {
+                    let size = NSSize(width: image.size.width * 6, height: image.size.height * 6)
+                    let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
+                    if let tiff = big.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                        try? png.write(to: out.appendingPathComponent("\(name).png"))
+                    }
                 }
             }
             NSApp.terminate(nil)
@@ -87,6 +137,25 @@ enum RingIcon {
 
     /// Uyarı: sarı ya da kırmızı hap; içinde halka ve (gösteriliyorsa) bakiye yüzdesi.
     /// Hap kendi zeminini taşıdığı için açık ve koyu menü çubuğunda okunur.
+    /// Halkasız uyarı hapı (Codex için): "Codex %30".
+    static func tag(_ text: String, alert: Alert) -> NSImage {
+        let fill = alert == .bad ? NSColor(srgbRed: 0.90, green: 0.20, blue: 0.24, alpha: 1)
+                                 : NSColor(srgbRed: 0.98, green: 0.72, blue: 0.16, alpha: 1)
+        let ink = alert == .bad ? NSColor.white : NSColor.black
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        let label = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
+        let size = NSSize(width: ceil(label.size().width) + 12, height: 18)
+        let image = NSImage(size: size, flipped: true) { _ in
+            fill.setFill()
+            NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 5, yRadius: 5).fill()
+            label.draw(at: NSPoint(x: 6, y: (size.height - label.size().height) / 2))
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = "LimitJar uyarısı: \(text)"
+        return image
+    }
+
     static func pill(remaining: Int, text: String?, alert: Alert) -> NSImage {
         let fill = alert == .bad ? NSColor(srgbRed: 0.90, green: 0.20, blue: 0.24, alpha: 1)
                                  : NSColor(srgbRed: 0.98, green: 0.72, blue: 0.16, alpha: 1)
@@ -104,7 +173,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = "LimitJar uyarısı: yüzde \(remaining) bakiye"
+        image.accessibilityDescription = "LimitJar uyarısı: Claude bakiyesi yüzde \(remaining)"
         return image
     }
 
