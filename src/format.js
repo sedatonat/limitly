@@ -9,8 +9,4 @@ function tokens(n) {
   return nf(0).format(n);
 }
 
-function money(n) {
-  return `$${nf(n >= 100 ? 0 : 2).format(n)}`;
-}
-
-module.exports = { tokens, money };
+module.exports = { tokens };

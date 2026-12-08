@@ -3,7 +3,6 @@
 const nf = (d) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: d });
 const tokens = (n) =>
   n >= 1e9 ? `${nf(1).format(n / 1e9)} Mr` : n >= 1e6 ? `${nf(1).format(n / 1e6)} Mn` : n >= 1e3 ? `${nf(0).format(n / 1e3)} bin` : nf(0).format(n);
-const money = (n) => `$${nf(n >= 100 ? 0 : 2).format(n)}`;
 const $ = (id) => document.getElementById(id);
 
 const NAMES = { five_hour: '5 saatlik', seven_day: 'haftalık' };
@@ -91,12 +90,12 @@ function modelBlock(u) {
   const list = u.models.slice(0, 4);
   const rest = u.models.slice(4);
   if (rest.length) {
-    list.push({ model: 'Diğer', total: rest.reduce((n, m) => n + m.total, 0), cost: rest.reduce((n, m) => n + m.cost, 0) });
+    list.push({ model: 'Diğer', total: rest.reduce((n, m) => n + m.total, 0) });
   }
   if (!list.length) return [el('p', {}, 'Bu dönemde kullanım yok.')];
 
   const share = (m) => (u.total ? (m.total / u.total) * 100 : 0);
-  const percent = (n) => `%${nf(n < 10 ? 1 : 0).format(n)}`;
+  const percent = (n) => (n > 0 && n < 0.1 ? '<%0,1' : `%${nf(n < 10 ? 1 : 0).format(n)}`);
   const name = (id) => id.replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/^([a-z]+)-(\d+)-(\d+)$/, (_, f, a, b) => `${f[0].toUpperCase()}${f.slice(1)} ${a}.${b}`);
 
   const stack = el('div', { className: 'stack' }, ...list.map((m, i) => {
@@ -105,13 +104,11 @@ function modelBlock(u) {
     return part;
   }));
   const table = el('table', {}, ...list.map((m, i) =>
-    el('tr', { title: `${tokens(m.total)} token` },
+    el('tr', {},
       el('td', {}, el('i', { className: `dot m${i}` }), name(m.model)),
       el('td', {}, percent(share(m))),
-      el('td', {}, m.unpriced ? '?' : money(m.cost)))));
-  const nodes = [stack, table];
-  if (u.unpriced) nodes.push(el('p', {}, 'Fiyatı bilinmeyen model tutara dahil değil.'));
-  return nodes;
+      el('td', {}, tokens(m.total)))));
+  return [stack, table];
 }
 
 function chartBlock(days) {
@@ -122,7 +119,7 @@ function chartBlock(days) {
     column.style.height = `${Math.max(1.5, (d.total / max) * 100)}%`;
     return el('div', {
       className: i === days.length - 1 ? 'day today' : 'day',
-      title: `${date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}: ${tokens(d.total)} token · ${money(d.cost)}`,
+      title: `${date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}: ${tokens(d.total)} token`,
     }, el('div', { className: 'column' }, column), el('span', {}, date.toLocaleDateString('tr-TR', { weekday: 'short' })));
   });
 }
@@ -137,10 +134,10 @@ function usageBlock(data) {
     $('chart').replaceChildren();
     return;
   }
-  total.textContent = `${tokens(u.total)} token · ${money(u.cost)}`;
+  total.textContent = `${tokens(u.total)} token`;
   total.title = [
     `Girdi ${tokens(u.input)}`, `Çıktı ${tokens(u.output)}`, `Önbelleğe yazma ${tokens(u.write)}`,
-    `Önbellekten okuma ${tokens(u.read)}`, `${nf(0).format(u.requests)} istek`, 'Tutar API liste fiyatıyla tahmindir.',
+    `Önbellekten okuma ${tokens(u.read)}`, `${nf(0).format(u.requests)} istek`,
   ].join('\n');
   $('models').replaceChildren(...modelBlock(u));
   $('chart').replaceChildren(...chartBlock(data.usage.days));

@@ -7,7 +7,6 @@ Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Win
 - **Token:** bugün, son 5 saat, 7 gün, 30 gün; modele göre dağılım ve son 7 günün grafiği. Girdi / çıktı / önbellek ayrıntısı toplamın üzerine gelince görünür.
 - **Gündüz / gece:** panelin üstünde `Oto`, `☀︎`, `☾`.
 - **Üst bar seçimi (Mac):** `⚙︎` altında `%`, `Token` ya da `İkisi de`.
-- **Maliyet:** API liste fiyatıyla tahmin. Abonelikte ödenen tutar değildir.
 
 ## Veri nereden gelir
 - Token: bu bilgisayardaki Claude Code kayıtları (`~/.claude/projects`). claude.ai sohbetleri ve başka bilgisayarlar dahil değildir.
@@ -43,5 +42,3 @@ npm run dist:win   # Windows x64 .zip  (dist/) · açıp "LimitJar.exe" çalış
 ```
 
 Paketler imzasızdır: Mac ve Windows ilk açılışta uyarı gösterebilir.
-
-Fiyatlar `src/pricing.js` içindedir.

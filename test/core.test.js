@@ -8,7 +8,6 @@ const path = require('path');
 const { Scanner } = require('../src/usage');
 const { execFileSync } = require('child_process');
 const { readLimits, parseLimits } = require('../src/limits');
-const { costOf } = require('../src/pricing');
 
 const NOW = Date.parse('2026-12-07T12:30:00Z');
 
@@ -68,15 +67,18 @@ test('dönemler ayrılır, 31 günden eskisi atılır', () => {
   assert.deepStrictEqual([sum.today.requests, sum.week.requests, sum.month.requests], [1, 2, 3]);
 });
 
-test('maliyet ve bilinmeyen model', () => {
-  const t = { input: 1e6, output: 1e6, write5m: 0, write1h: 1e6, read: 1e6 };
-  assert.strictEqual(costOf('claude-opus-5-5', t), 4 + 20 + 8 + 0.2);
-  assert.strictEqual(costOf('claude-yeni-9', t), null);
-  assert.strictEqual(costOf('claude-fable-5-1', t), 10 + 50 + 20 + 0.25);
-  assert.strictEqual(costOf('claude-opus-4-20250514', t), 15 + 75 + 30 + 1.5);
-  assert.strictEqual(costOf('claude-opus-4-1-20250805', t), 15 + 75 + 30 + 1.5);
-  assert.strictEqual(costOf('claude-haiku-4-5-20251001', t), 1 + 5 + 2 + 0.1);
-  assert.strictEqual(costOf('claude-opus-5-9', t), null);
+test('modeller token payına göre sıralanır; tutar hesaplanmaz', () => {
+  const { root, options } = setup();
+  fs.writeFileSync(
+    path.join(root, 'a.jsonl'),
+    line(1, { model: 'claude-opus-5-5', input: 10 }) + line(2, { model: 'claude-yeni-9', input: 900 }),
+  );
+  const s = new Scanner(options);
+  s.scan();
+  const today = s.summary().today;
+  assert.deepStrictEqual(today.models.map((m) => m.model), ['claude-yeni-9', 'claude-opus-5-5']);
+  assert.strictEqual(today.total, 10 + 50 + 900 + 50);
+  assert.ok(!('cost' in today));
 });
 
 test('durum satırı limitleri okunur, eksik pencere atlanır', () => {

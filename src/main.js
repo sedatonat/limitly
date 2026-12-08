@@ -124,7 +124,7 @@ function render() {
 
   const tip = ['LimitJar'];
   if (main) tip.push(`${main.label}: ${stale ? '~' : ''}%${percent} kaldı`);
-  if (today) tip.push(`Bugün: ${format.tokens(today.total)} token · ${format.money(today.cost)}`);
+  if (today) tip.push(`Bugün: ${format.tokens(today.total)} token`);
   tray.setToolTip(tip.join('\n'));
 
   snapshot.write(snapshot.build(data.limits, today ? today.total : null));

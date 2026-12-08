@@ -12,7 +12,7 @@ const format = require('../src/format');
   console.log(`İlk tarama: ${((Date.now() - started) / 1000).toFixed(1)} sn`);
   for (const [name, p] of Object.entries(scanner.summary())) {
     if (name === 'days') continue;
-    console.log(name.padEnd(8), format.tokens(p.total).padStart(10), format.money(p.cost).padStart(10), `${p.requests} istek`);
+    console.log(name.padEnd(8), format.tokens(p.total).padStart(10),`${p.requests} istek`);
   }
   const again = Date.now();
   scanner.scan();

@@ -6,12 +6,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const pricing = require('./pricing');
 
 const KEEP_DAYS = 31;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const NEEDLE = Buffer.from('"usage"');
 
 function logRoots() {
@@ -38,13 +37,13 @@ function listLogs(dir, out = []) {
 }
 
 function emptyState() {
-  return { version: CACHE_VERSION, pricing: pricing.VERSION, files: {}, buckets: {}, seen: {} };
+  return { version: CACHE_VERSION, files: {}, buckets: {}, seen: {} };
 }
 
 function loadState(file) {
   try {
     const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (s.version !== CACHE_VERSION || s.pricing !== pricing.VERSION) return emptyState();
+    if (s.version !== CACHE_VERSION) return emptyState();
     return s;
   } catch {
     return emptyState();
@@ -171,29 +170,15 @@ class Scanner {
       (this.state.seen[day] ||= []).push(hash);
     }
 
-    const cc = u.cache_creation || {};
-    const write = u.cache_creation_input_tokens || 0;
-    const write1h = cc.ephemeral_1h_input_tokens || 0;
-    const t = {
-      input: u.input_tokens || 0,
-      output: u.output_tokens || 0,
-      write5m: Math.max(0, write - write1h),
-      write1h,
-      read: u.cache_read_input_tokens || 0,
-    };
-    const cost = pricing.costOf(m.model, t);
-
     const hour = Math.floor(ts / HOUR);
     const models = (this.state.buckets[hour] ||= {});
-    // [girdi, çıktı, önbellek yazma, önbellek okuma, maliyet, istek, fiyatsız istek]
-    const b = (models[m.model] ||= [0, 0, 0, 0, 0, 0, 0]);
-    b[0] += t.input;
-    b[1] += t.output;
-    b[2] += t.write5m + t.write1h;
-    b[3] += t.read;
-    b[4] += cost || 0;
-    b[5] += 1;
-    if (cost === null) b[6] += 1;
+    // [girdi, çıktı, önbellek yazma, önbellek okuma, istek]
+    const b = (models[m.model] ||= [0, 0, 0, 0, 0]);
+    b[0] += u.input_tokens || 0;
+    b[1] += u.output_tokens || 0;
+    b[2] += u.cache_creation_input_tokens || 0;
+    b[3] += u.cache_read_input_tokens || 0;
+    b[4] += 1;
   }
 
   prune(cutoff) {
@@ -230,7 +215,7 @@ class Scanner {
       week: daysAgo(6),
       month: daysAgo(29),
     };
-    const blank = () => ({ input: 0, output: 0, write: 0, read: 0, total: 0, cost: 0, requests: 0, unpriced: 0 });
+    const blank = () => ({ input: 0, output: 0, write: 0, read: 0, total: 0, requests: 0 });
     const result = {};
     for (const [name, since] of Object.entries(periods)) {
       const sum = blank();
@@ -244,15 +229,13 @@ class Scanner {
             target.write += b[2];
             target.read += b[3];
             target.total += b[0] + b[1] + b[2] + b[3];
-            target.cost += b[4];
-            target.requests += b[5];
-            target.unpriced += b[6];
+            target.requests += b[4];
           }
         }
       }
       sum.models = Object.entries(models)
         .map(([model, v]) => ({ model, ...v }))
-        .sort((a, b) => b.cost - a.cost || b.total - a.total);
+        .sort((a, b) => b.total - a.total);
       result[name] = sum;
     }
     result.days = this.days(daysAgo);
@@ -261,14 +244,13 @@ class Scanner {
 
   /** Son 7 günün her biri için toplam (eskiden yeniye): paneldeki grafik. */
   days(daysAgo) {
-    const days = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ start: daysAgo(n), total: 0, cost: 0 }));
+    const days = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ start: daysAgo(n), total: 0 }));
     for (const [hour, byModel] of Object.entries(this.state.buckets)) {
       const time = Number(hour) * HOUR;
       const day = days.findLast((d) => time + HOUR > d.start);
       if (!day) continue;
       for (const b of Object.values(byModel)) {
         day.total += b[0] + b[1] + b[2] + b[3];
-        day.cost += b[4];
       }
     }
     return days;
