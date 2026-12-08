@@ -64,25 +64,25 @@ struct PilBar: View {
         .frame(height: 8)
         .accessibilityElement()
         .accessibilityLabel(row.title)
-        .accessibilityValue(row.expired(at: now) ? "veri bekleniyor" : "yüzde \(row.remaining) kaldı")
+        .accessibilityValue(row.expired(at: now) ? L("veri bekleniyor", "waiting for data") : L("yüzde \(row.remaining) kaldı", "\(row.remaining) percent left"))
     }
 }
 
 private func percent(_ row: LimitRow, _ now: Date) -> String {
-    row.expired(at: now) ? "—" : "%\(row.remaining)"
+    row.expired(at: now) ? "—" : pct(row.remaining)
 }
 
 private func measured(_ snapshot: Snapshot, _ now: Date) -> String {
-    if snapshot.isSample == true { return "ÖRNEK veri" }
+    if snapshot.isSample == true { return L("ÖRNEK veri", "SAMPLE data") }
     guard let at = snapshot.measuredAt else { return "" }
-    return "\(Format.when(Date(timeIntervalSince1970: at), now: now)) ölçüldü"
+    return L("\(Format.when(Date(timeIntervalSince1970: at), now: now)) ölçüldü", "measured \(Format.when(Date(timeIntervalSince1970: at), now: now))")
 }
 
 struct NoData: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("LimitJar").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
-            Text("Limit verisi yok. Mac'te LimitJar açıkken terminalde Claude'a bir mesaj gönder.")
+            Text(verbatim: "Limitly").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+            Text(L("Limit verisi yok. Mac'te Limitly açıkken terminalde Claude'a bir mesaj gönder.", "No limit data. With Limitly open on your Mac, send Claude a message in Terminal."))
                 .font(.system(size: 12)).foregroundStyle(Palette.soft)
             Spacer(minLength: 0)
         }
@@ -108,7 +108,7 @@ struct SmallPil: View {
                         }
                         PilBar(row: row, now: now)
                         if snapshot.rows.count == 1, let reset = row.reset {
-                            Text(row.expired(at: now) ? "yenilendi, veri bekleniyor" : "\(Format.when(reset, now: now)) yenilenir")
+                            Text(row.expired(at: now) ? L("yenilendi, veri bekleniyor", "reset, waiting for data") : L("\(Format.when(reset, now: now)) yenilenir", "resets \(Format.when(reset, now: now))"))
                                 .font(.system(size: 12)).foregroundStyle(Palette.soft)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
                         }
@@ -116,7 +116,7 @@ struct SmallPil: View {
                 }
                 Spacer(minLength: 0)
                 if let today = snapshot.todayTokens, snapshot.rows.count == 1 {
-                    Text("Bugün \(Format.tokens(today))").font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text(L("Bugün ", "Today ") + Format.tokens(today)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
                 }
                 Text(measured(snapshot, now)).font(.system(size: 11)).foregroundStyle(Palette.soft)
             }
@@ -134,9 +134,9 @@ struct MediumPil: View {
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("LimitJar").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
+                    Text(verbatim: "Limitly").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
                     Spacer()
-                    Text("kalan").font(.system(size: 12)).foregroundStyle(Palette.soft)
+                    Text(L("kalan", "left")).font(.system(size: 12)).foregroundStyle(Palette.soft)
                 }
                 ForEach(snapshot.rows) { row in
                     VStack(spacing: 5) {
@@ -151,7 +151,7 @@ struct MediumPil: View {
                 Spacer(minLength: 0)
                 HStack {
                     if let today = snapshot.todayTokens {
-                        Text("Bugün \(Format.tokens(today)) token")
+                        Text(L("Bugün \(Format.tokens(today)) token", "Today \(Format.tokens(today)) tokens"))
                     }
                     Spacer()
                     Text(measured(snapshot, now))
@@ -162,7 +162,7 @@ struct MediumPil: View {
     }
 
     private func detail(_ row: LimitRow) -> String {
-        if row.expired(at: now) { return "veri bekleniyor" }
+        if row.expired(at: now) { return L("veri bekleniyor", "waiting for data") }
         guard let reset = row.reset else { return percent(row, now) }
         return "\(percent(row, now)) · \(Format.when(reset, now: now))"
     }
@@ -180,13 +180,13 @@ struct RectanglePil: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             if snapshot.rows.isEmpty {
-                Text("LimitJar: veri yok").font(.system(size: 12))
+                Text(L("Limitly: veri yok", "Limitly: no data")).font(.system(size: 12))
             }
             ForEach(snapshot.rows) { row in
                 PilBar(row: row, now: now, fill: .primary, track: .primary.opacity(0.25), mark: .primary)
             }
             if let row = tightest(snapshot, now) {
-                Text("\(row.shortTitle) %\(row.remaining) kaldı" + (snapshot.isSample == true ? " · ÖRNEK" : ""))
+                Text(L("\(row.shortTitle) %\(row.remaining) kaldı", "\(row.shortTitle) \(row.remaining)% left") + (snapshot.isSample == true ? L(" · ÖRNEK", " · SAMPLE") : ""))
                     .font(.system(size: 12, weight: .semibold))
             }
         }
@@ -200,8 +200,8 @@ struct CirclePil: View {
     var body: some View {
         let row = tightest(snapshot, now)
         VStack(spacing: 0) {
-            Text(row.map { "%\($0.remaining)" } ?? "—").font(.system(size: 17, weight: .bold))
-            Text(row?.shortTitle ?? "veri").font(.system(size: 10))
+            Text(row.map { pct($0.remaining) } ?? "—").font(.system(size: 17, weight: .bold))
+            Text(row?.shortTitle ?? L("veri", "data")).font(.system(size: 10))
         }
     }
 }

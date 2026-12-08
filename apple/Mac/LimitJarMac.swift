@@ -30,7 +30,7 @@ struct LimitJarMac: App {
                 .compactMap { $0 }.joined(separator: " · ")
             // Kurulum bitmeden üst barda davet: yeni kullanıcı nereye tıklayacağını bilsin.
             if !store.onboarded {
-                Text("LimitJar'ı kur")
+                Text(L("Limitly'yi kur", "Set up Limitly"))
             } else if !text.isEmpty {
                 Text(text).monospacedDigit()
             }
@@ -70,8 +70,8 @@ enum PanelRender {
             }
             // Üst bar uyarısı örnekleri (bakiye %30 sarı, %10 kırmızı; normal %52).
             for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
-                                  ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude %30", alert: .warn)),
-                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude %10", alert: .bad)),
+                                  ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude \(pct(30))", alert: .warn)),
+                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude \(pct(10))", alert: .bad)),
                                   ("ustbar-fable", RingIcon.fable(chats: 1))] {
                 let size = NSSize(width: image.size.width * 3, height: image.size.height * 3)
                 let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
@@ -81,7 +81,7 @@ enum PanelRender {
             }
             // Mağaza görselleri: gerçek AppKit kontrolleriyle, 3x, seçili Claude klasörüne.
             if let claude = store.folder {
-                let out = claude.appendingPathComponent("limitjar/render", isDirectory: true)
+                let out = claude.appendingPathComponent("limitjar/render/\(Lang.turkish ? "tr" : "en")", isDirectory: true)
                 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
                 // Mağaza görsellerinde hep Claude sekmesi; kullanıcının seçtiği sekme sonra geri konur.
                 let savedTab = store.tab
@@ -109,10 +109,10 @@ enum PanelRender {
                     try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name).png"))
                 }
                 for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
-                                      ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude %30", alert: .warn)),
-                                      ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude %10", alert: .bad)),
-                                      ("ustbar-codex-sari", RingIcon.tag("Codex %30", alert: .warn)),
-                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex %10", alert: .bad)),
+                                      ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude \(pct(30))", alert: .warn)),
+                                      ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude \(pct(10))", alert: .bad)),
+                                      ("ustbar-codex-sari", RingIcon.tag("Codex \(pct(30))", alert: .warn)),
+                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex \(pct(10))", alert: .bad)),
                                       ("ustbar-fable", RingIcon.fable(chats: 1))] {
                     let size = NSSize(width: image.size.width * 6, height: image.size.height * 6)
                     let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
@@ -135,7 +135,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = remaining.map { "LimitJar, yüzde \($0) bakiye" } ?? "LimitJar"
+        image.accessibilityDescription = remaining.map { L("Limitly, yüzde \($0) bakiye", "Limitly, \($0) percent left") } ?? "Limitly"
         return image
     }
 
@@ -156,7 +156,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = "LimitJar uyarısı: \(text)"
+        image.accessibilityDescription = L("Limitly uyarısı: ", "Limitly alert: ") + text
         return image
     }
 
@@ -177,7 +177,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = "LimitJar uyarısı: Claude bakiyesi yüzde \(remaining)"
+        image.accessibilityDescription = L("Limitly uyarısı: Claude bakiyesi yüzde \(remaining)", "Limitly alert: \(remaining) percent of Claude left")
         return image
     }
 
@@ -195,7 +195,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = chats == 1 ? "Bir sohbet Fable ile çalışıyor" : "\(chats) sohbet Fable ile çalışıyor"
+        image.accessibilityDescription = chats == 1 ? L("Bir sohbet Fable ile çalışıyor", "A chat is running on Fable") : L("\(chats) sohbet Fable ile çalışıyor", "\(chats) chats are running on Fable")
         return image
     }
 

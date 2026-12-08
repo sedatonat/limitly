@@ -4,15 +4,15 @@ import AppIntents
 enum Look: String, AppEnum {
     case auto, light, dark
 
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Görünüm"
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Appearance"
     static var caseDisplayRepresentations: [Look: DisplayRepresentation] = [
-        .auto: "Otomatik", .light: "Açık", .dark: "Koyu",
+        .auto: "Automatic", .light: "Light", .dark: "Dark",
     ]
 }
 
 struct LookIntent: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Görünüm"
+    static var title: LocalizedStringResource = "Appearance"
 
-    @Parameter(title: "Görünüm", default: .auto)
+    @Parameter(title: "Appearance", default: .auto)
     var look: Look
 }

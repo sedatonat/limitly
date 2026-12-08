@@ -9,7 +9,7 @@ struct LimitRow: Codable, Identifiable {
 
     var remaining: Int { Int((100 - min(max(used, 0), 100)).rounded()) }
     var reset: Date? { resetsAt.map { Date(timeIntervalSince1970: $0) } }
-    var shortTitle: String { id == "five_hour" ? "5 saat" : "Hafta" }
+    var shortTitle: String { id == "five_hour" ? L("5 saat", "5 hours") : L("Hafta", "Week") }
 
     /// Sıfırlanma geçtiyse eldeki yüzde artık geçerli değildir.
     func expired(at now: Date) -> Bool { reset.map { $0 <= now } ?? false }
@@ -33,13 +33,13 @@ struct Snapshot: Codable {
         let now = Date().timeIntervalSince1970
         return Snapshot(
             rows: [
-                LimitRow(id: "five_hour", title: "Claude 5 saatlik", used: 82, resetsAt: now + 1.5 * 3600, window: 5 * 3600),
-                LimitRow(id: "seven_day", title: "Claude haftalık", used: 48, resetsAt: now + 4 * 86400, window: 7 * 86400),
+                LimitRow(id: "five_hour", title: L("Claude 5 saatlik", "Claude 5-hour"), used: 82, resetsAt: now + 1.5 * 3600, window: 5 * 3600),
+                LimitRow(id: "seven_day", title: L("Claude haftalık", "Claude weekly"), used: 48, resetsAt: now + 4 * 86400, window: 7 * 86400),
             ],
             measuredAt: now - 120, todayTokens: 1_200_000_000, isSample: true)
     }
 
-    /// Mac'te LimitJar uygulamasının yazdığı özet okunur (en yenisi).
+    /// Mac'te Limitly uygulamasının yazdığı özet okunur (en yenisi).
     /// iPhone ve iPad'de henüz veri bağlantısı yok: açıkça "ÖRNEK" gösterilir.
     static func load() -> Snapshot {
         #if os(macOS)
@@ -84,14 +84,14 @@ enum SharedPlace {
 }
 
 enum Format {
-    static let locale = Locale(identifier: "tr_TR")
+    static var locale: Locale { Lang.locale }
 
     static func tokens(_ n: Double) -> String {
         let f = NumberFormatter()
         f.locale = locale
         f.maximumFractionDigits = n >= 1e6 ? 1 : 0
         let (value, unit): (Double, String) =
-            n >= 1e9 ? (n / 1e9, " Mr") : n >= 1e6 ? (n / 1e6, " Mn") : n >= 1e3 ? (n / 1e3, " bin") : (n, "")
+            n >= 1e9 ? (n / 1e9, L(" Mr", "B")) : n >= 1e6 ? (n / 1e6, L(" Mn", "M")) : n >= 1e3 ? (n / 1e3, L(" bin", "K")) : (n, "")
         return (f.string(from: NSNumber(value: value)) ?? "0") + unit
     }
 

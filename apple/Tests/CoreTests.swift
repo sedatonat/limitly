@@ -111,7 +111,7 @@ final class CoreTests: XCTestCase {
         let week = LimitWindow(key: "seven_day", percent: 80, resetsAt: now.addingTimeInterval(3.5 * daySeconds))
         let short = Pace(window: week, at: now, now: now)
         XCTAssertEqual(short.state, .short)
-        XCTAssertEqual(Pace.span(short.early), "3 gün")
+        XCTAssertEqual(Pace.span(short.early), L("3 gün", "3 days"))
         XCTAssertEqual(short.cut, 75)
         XCTAssertEqual(Pace(window: LimitWindow(key: "seven_day", percent: 20, resetsAt: week.resetsAt), at: now, now: now).state, .enough)
         XCTAssertEqual(Pace(window: LimitWindow(key: "seven_day", percent: 100, resetsAt: week.resetsAt), at: now, now: now).state, .done)
@@ -218,7 +218,7 @@ final class CoreTests: XCTestCase {
         let limits = Limits(codex: s.state.rate, now: now)
         XCTAssertEqual(limits.windows.map(\.key), ["five_hour", "seven_day"])
         XCTAssertEqual(limits.main?.remaining, 60)
-        XCTAssertEqual(limits.main?.title, "Codex 5 saatlik")
+        XCTAssertEqual(limits.main?.title, L("Codex 5 saatlik", "Codex 5-hour"))
         XCTAssertTrue(Limits(codex: s.state.rate, now: now.addingTimeInterval(4 * daySeconds)).windows.isEmpty)
 
         // Aynı oturumun sıkıştırılmamış kopyası ve önbellekten açılış: yeniden sayılmaz.

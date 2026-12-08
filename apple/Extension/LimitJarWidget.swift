@@ -53,7 +53,7 @@ struct EntryView: View {
         case .accessoryRectangular: RectanglePil(snapshot: entry.snapshot, now: entry.date)
         case .accessoryCircular: CirclePil(snapshot: entry.snapshot, now: entry.date)
         case .accessoryInline:
-            Text(tightest(entry.snapshot, entry.date).map { "\($0.shortTitle) %\($0.remaining) kaldı" } ?? "LimitJar: veri yok")
+            Text(tightest(entry.snapshot, entry.date).map { L("\($0.shortTitle) %\($0.remaining) kaldı", "\($0.shortTitle) \($0.remaining)% left") } ?? L("Limitly: veri yok", "Limitly: no data"))
         #endif
         default: MediumPil(snapshot: entry.snapshot, now: entry.date)
         }
@@ -74,8 +74,8 @@ struct LimitJarWidget: Widget {
         AppIntentConfiguration(kind: "LimitJarPil", intent: LookIntent.self, provider: Provider()) { entry in
             EntryView(entry: entry)
         }
-        .configurationDisplayName("LimitJar")
-        .description("Ne kadar limit kaldığını ve ne zaman yenileneceğini gösterir.")
+        .configurationDisplayName("Limitly")
+        .description(L("Ne kadar limit kaldığını ve ne zaman yenileneceğini gösterir.", "Shows how much limit is left and when it resets."))
         .supportedFamilies(families)
     }
 }

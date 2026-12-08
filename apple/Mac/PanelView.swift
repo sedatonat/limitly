@@ -17,7 +17,7 @@ enum Ink {
                          Palette.color(0x1E7F4F, 0x5CC48C), Palette.color(0x8A94A3, 0x8A94A3)]
 }
 
-private let periods: [(key: String, title: String)] = [("today", "Bugün"), ("last5h", "Son 5 saat"), ("week", "7 gün"), ("month", "30 gün")]
+private let periods: [(key: String, title: String)] = [("today", L("Bugün", "Today")), ("last5h", L("Son 5 saat", "Last 5 hours")), ("week", L("7 gün", "7 days")), ("month", L("30 gün", "30 days"))]
 
 struct PanelView: View {
     @EnvironmentObject private var store: Store
@@ -66,8 +66,8 @@ struct PanelView: View {
     @ViewBuilder private var main: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
-            Segment(options: [(Store.Provider.claude, "Claude", "Claude aboneliği (Claude Code)"),
-                              (.codex, "Codex", "ChatGPT aboneliği (Codex)")],
+            Segment(options: [(Store.Provider.claude, "Claude", L("Claude aboneliği (Claude Code)", "Claude subscription (Claude Code)")),
+                              (.codex, "Codex", L("ChatGPT aboneliği (Codex)", "ChatGPT subscription (Codex)"))],
                     selection: $store.tab, wide: true)
             if store.tab == .claude && store.fableChats > 0 { fableNote }
             if store.tab == .codex { codexLimitSection } else { limitSection }
@@ -82,10 +82,10 @@ struct PanelView: View {
 
     private var header: some View {
         HStack {
-            Text("LimitJar").font(.system(size: 15, weight: .bold))
+            Text(verbatim: "Limitly").font(.system(size: 15, weight: .bold))
             Spacer()
-            Segment(options: [(Store.Theme.system, "Oto", "Bilgisayarın ayarını izle"),
-                              (.light, "☀︎", "Gündüz modu"), (.dark, "☾", "Gece modu")],
+            Segment(options: [(Store.Theme.system, L("Oto", "Auto"), L("Bilgisayarın ayarını izle", "Follow system setting")),
+                              (.light, "☀︎", L("Gündüz modu", "Light mode")), (.dark, "☾", L("Gece modu", "Dark mode"))],
                     selection: $store.theme)
         }
     }
@@ -96,10 +96,10 @@ struct PanelView: View {
             Text("Fable").font(.system(size: 12.5, weight: .bold)).foregroundStyle(.white)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(Color(nsColor: RingIcon.violet), in: RoundedRectangle(cornerRadius: 5))
-            Text(store.fableChats == 1 ? "Bir sohbet şu an Fable ile çalışıyor." : "\(store.fableChats) sohbet şu an Fable ile çalışıyor.")
+            Text(store.fableChats == 1 ? L("Bir sohbet şu an Fable ile çalışıyor.", "A chat is running on Fable right now.") : L("\(store.fableChats) sohbet şu an Fable ile çalışıyor.", "\(store.fableChats) chats are running on Fable right now."))
                 .foregroundStyle(Ink.soft)
         }
-        .help("Son 10 dakikada Fable'ın yanıt verdiği Claude Code sohbetleri")
+        .help(L("Son 10 dakikada Fable'ın yanıt verdiği Claude Code sohbetleri", "Claude Code chats that Fable answered in the last 10 minutes"))
     }
 
     // MARK: Limit
@@ -108,21 +108,21 @@ struct PanelView: View {
         if store.folder == nil || !store.folderLooksRight {
             Note {
                 Text(store.folder == nil
-                     ? "LimitJar'ın Claude Code kayıtlarını okuyabilmesi için .claude klasörünü bir kez seçmen gerekiyor. Uygulama yalnız token kayıtlarını ve limit dosyasını okur."
-                     : "Seçilen klasörde Claude Code kayıtları yok. Ev klasöründeki .claude klasörünü seç.")
-                Button("Klasörü seç") { store.chooseFolder() }.buttonStyle(Pill())
+                     ? L("Limitly'nin Claude Code kayıtlarını okuyabilmesi için .claude klasörünü bir kez seçmen gerekiyor. Uygulama yalnız token kayıtlarını ve limit dosyasını okur.", "To read your Claude Code logs, choose your .claude folder once. The app only reads token records and the limit file.")
+                     : L("Seçilen klasörde Claude Code kayıtları yok. Ev klasöründeki .claude klasörünü seç.", "The selected folder has no Claude Code logs. Choose the .claude folder in your home folder."))
+                Button(L("Klasörü seç", "Choose Folder")) { store.chooseFolder() }.buttonStyle(Pill())
             }
         } else if let main = store.limits.main {
             limit(main, store.limits)
         } else {
             Note {
                 Text(store.limits.calledAt == nil
-                     ? "Limit verisi yok. Claude Code'un limit bilgisini LimitJar'a vermesi için bir kez kurulum yap:"
-                     : "Claude Code bağlandı ama henüz limit bilgisi göndermedi. Terminalde claude'a bir mesaj gönder.")
+                     ? L("Limit verisi yok. Claude Code'un limit bilgisini Limitly'ye vermesi için bir kez kurulum yap:", "No limit data yet. Set up once so Claude Code can share its limits with Limitly:")
+                     : L("Claude Code bağlandı ama henüz limit bilgisi göndermedi. Terminalde claude'a bir mesaj gönder.", "Claude Code is connected but has not sent limit data yet. Send claude a message in Terminal."))
                 if store.limits.calledAt == nil {
-                    Text("1. Komutu kopyala ve Terminal'e yapıştır.\n2. Terminalde claude'u aç ve bir mesaj gönder.")
+                    Text(L("1. Komutu kopyala ve Terminal'e yapıştır.\n2. Terminalde claude'u aç ve bir mesaj gönder.", "1. Copy the command and paste it into Terminal.\n2. Open claude in Terminal and send a message."))
                         .foregroundStyle(Ink.soft)
-                    Button(copied ? "Kopyalandı" : "Kurulum komutunu kopyala") {
+                    Button(copied ? L("Kopyalandı", "Copied") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(Setup.command, forType: .string)
                         copied = true
@@ -137,15 +137,15 @@ struct PanelView: View {
         if store.codexFolder == nil || !store.codexFolderLooksRight {
             Note {
                 Text(store.codexFolder == nil
-                     ? "Codex kullanıyorsan .codex klasörünü bir kez seç. LimitJar oradan yalnız token sayılarını ve limit bilgisini okur."
-                     : "Seçilen klasörde Codex kayıtları yok. Ev klasöründeki .codex klasörünü seç.")
-                Button("Codex klasörünü seç") { store.chooseFolder(.codex) }.buttonStyle(Pill())
+                     ? L("Codex kullanıyorsan .codex klasörünü bir kez seç. Limitly oradan yalnız token sayılarını ve limit bilgisini okur.", "If you use Codex, choose your .codex folder once. Limitly only reads token counts and limit usage from it.")
+                     : L("Seçilen klasörde Codex kayıtları yok. Ev klasöründeki .codex klasörünü seç.", "The selected folder has no Codex logs. Choose the .codex folder in your home folder."))
+                Button(L("Codex klasörünü seç", "Choose Codex Folder")) { store.chooseFolder(.codex) }.buttonStyle(Pill())
             }
         } else if let main = store.codexLimits.main {
             limit(main, store.codexLimits)
         } else {
             Note {
-                Text("Güncel Codex limit bilgisi yok. Codex limitini her yanıtla birlikte kaydeder: Codex'te bir mesaj gönderince burada görünür.")
+                Text(L("Güncel Codex limit bilgisi yok. Codex limitini her yanıtla birlikte kaydeder: Codex'te bir mesaj gönderince burada görünür.", "No current Codex limit data. Codex records its limits with every reply: send a message in Codex and it shows up here."))
             }
         }
     }
@@ -155,14 +155,14 @@ struct PanelView: View {
         let alert = Alert(remaining: main.remaining)
         let level = alert == .bad ? Ink.bad : alert == .warn || pace.state == .short ? Ink.warn : Ink.accent
 
-        Text("%\(main.remaining)")
+        Text(pct(main.remaining))
             .font(.system(size: 88, weight: .heavy)).tracking(-3)
             .frame(maxWidth: .infinity)
-            .accessibilityLabel("Yüzde \(main.remaining) bakiye")
+            .accessibilityLabel(L("Yüzde \(main.remaining) bakiye", "\(main.remaining) percent left"))
         HStack {
             Text(main.balance).bold()
             Spacer()
-            if let reset = main.resetsAt { Text(shortLeft(reset.timeIntervalSince(store.now))).bold().help("Yenilenmeye kalan süre") }
+            if let reset = main.resetsAt { Text(shortLeft(reset.timeIntervalSince(store.now))).bold().help(L("Yenilenmeye kalan süre", "Time until reset")) }
         }
         if let answer = answer(pace) {
             answer
@@ -177,26 +177,26 @@ struct PanelView: View {
                         .frame(width: 6)
                 }
         }
-        labelled("Kalan limit", "%\(main.remaining)")
+        labelled(L("Kalan limit", "Limit left"), pct(main.remaining))
         ThickBar(fraction: Double(main.remaining) / 100, color: level)
         if let time = pace.timeLeft {
-            labelled("Kalan süre", "%\(Int((time * 100).rounded()))")
+            labelled(L("Kalan süre", "Time left"), pct(Int((time * 100).rounded())))
             ThickBar(fraction: time, color: Ink.time)
         }
         if pace.state == .short {
-            Text("Yetmesi için \(main.key == "seven_day" ? "günlük harcamayı" : "harcamayı") yaklaşık %\(pace.cut) azalt.")
+            Text(main.key == "seven_day" ? L("Yetmesi için günlük harcamayı yaklaşık %\(pace.cut) azalt.", "To make it last, cut daily use by about \(pace.cut)%.") : L("Yetmesi için harcamayı yaklaşık %\(pace.cut) azalt.", "To make it last, cut use by about \(pace.cut)%."))
                 .foregroundStyle(Ink.soft)
         }
         ForEach(limits.windows.filter { $0 != main }, id: \.key) { w in
-            labelled(w.balance, "%\(w.remaining)")
+            labelled(w.balance, pct(w.remaining))
         }
     }
 
     private func answer(_ pace: Pace) -> Text? {
         switch pace.state {
-        case .short: Text("Bu hızla limit, yenilenmeden yaklaşık ") + Text("\(Pace.span(pace.early)) önce").bold() + Text(" biter.")
-        case .enough: Text("Bu hızla limit, yenilenene kadar ") + Text("yeter").bold() + Text(".")
-        case .done: Text("Limit ") + Text("doldu").bold() + Text(". Yenilenmesini bekle.")
+        case .short: Text(L("Bu hızla limit, yenilenmeden yaklaşık ", "At this pace the limit runs out about ")) + Text(L("\(Pace.span(pace.early)) önce", "\(Pace.span(pace.early)) early")).bold() + Text(L(" biter.", "."))
+        case .enough: Text(L("Bu hızla limit, yenilenene kadar ", "At this pace the limit ")) + Text(L("yeter", "lasts")).bold() + Text(L(".", " until it resets."))
+        case .done: Text(L("Limit ", "Limit ")) + Text(L("doldu", "reached")).bold() + Text(L(". Yenilenmesini bekle.", ". Wait for it to reset."))
         case .unknown: nil
         }
     }
@@ -215,17 +215,17 @@ struct PanelView: View {
             .fixedSize()
             Spacer()
             if let u = current?.usage {
-                Text("\(Format.tokens(Double(u.total))) token").bold()
-                    .help(["Girdi \(Format.tokens(Double(u.input)))", "Çıktı \(Format.tokens(Double(u.output)))",
-                           "Önbelleğe yazma \(Format.tokens(Double(u.write)))", "Önbellekten okuma \(Format.tokens(Double(u.read)))",
-                           "\(u.requests.formatted(.number.locale(Format.locale))) istek"].joined(separator: "\n"))
+                Text(L("\(Format.tokens(Double(u.total))) token", "\(Format.tokens(Double(u.total))) tokens")).bold()
+                    .help([L("Girdi ", "Input ") + Format.tokens(Double(u.input)), L("Çıktı ", "Output ") + Format.tokens(Double(u.output)),
+                           L("Önbelleğe yazma ", "Cache write ") + Format.tokens(Double(u.write)), L("Önbellekten okuma ", "Cache read ") + Format.tokens(Double(u.read)),
+                           u.requests.formatted(.number.locale(Format.locale)) + L(" istek", " requests")].joined(separator: "\n"))
             }
         }
         if let current {
             ModelRows(period: current)
             if let days = store.tabSummary?.days { WeekChart(days: days) }
         } else if (store.tab == .codex ? store.codexFolder : store.folder) != nil {
-            Text(store.scanError ?? "Kayıtlar okunuyor…\(store.progress.map { " %\(Int($0 * 100))" } ?? "")")
+            Text(store.scanError ?? L("Kayıtlar okunuyor…", "Reading logs…") + (store.progress.map { " " + pct(Int($0 * 100)) } ?? ""))
                 .foregroundStyle(Ink.soft)
         }
     }
@@ -234,12 +234,12 @@ struct PanelView: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Bilgisayar açılınca başlat", isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
+            Toggle(L("Bilgisayar açılınca başlat", "Open at login"), isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
                 .toggleStyle(.switch).controlSize(.small)
-            Button("Claude klasörünü değiştir") { store.chooseFolder() }.buttonStyle(Pill())
-            Button(store.codexFolder == nil ? "Codex klasörünü seç" : "Codex klasörünü değiştir") { store.chooseFolder(.codex) }
+            Button(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }.buttonStyle(Pill())
+            Button(store.codexFolder == nil ? L("Codex klasörünü seç", "Choose Codex Folder") : L("Codex klasörünü değiştir", "Change Codex Folder")) { store.chooseFolder(.codex) }
                 .buttonStyle(Pill())
-            Button("LimitJar'dan çık") { NSApp.terminate(nil) }.buttonStyle(Pill())
+            Button(L("Limitly'den çık", "Quit Limitly")) { NSApp.terminate(nil) }.buttonStyle(Pill())
         }
         .padding(.top, 10)
         .overlay(alignment: .top) { Rectangle().fill(Ink.track).frame(height: 1) }
@@ -250,9 +250,9 @@ struct PanelView: View {
         HStack(spacing: 8) {
             Text(status).foregroundStyle(Ink.soft)
             Spacer()
-            Button("↻ Yenile") { store.refresh() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
+            Button(L("↻ Yenile", "↻ Refresh")) { store.refresh() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
             Button("⚙︎") { settingsOpen.toggle() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
-                .accessibilityLabel("Ayarlar")
+                .accessibilityLabel(L("Ayarlar", "Settings"))
         }
         .font(.system(size: 11))
         .padding(.top, 10)
@@ -260,10 +260,10 @@ struct PanelView: View {
 
     private var status: String {
         guard let updated = store.updatedAt else { return "" }
-        var text = "Güncellendi \(updated.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Format.locale)))"
+        var text = L("Güncellendi ", "Updated ") + "\(updated.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Format.locale)))"
         if let at = store.tabLimits.at {
             let minutes = Int(store.now.timeIntervalSince(at) / 60)
-            text += " · limit " + (minutes < 1 ? "az önce" : minutes < 60 ? "\(minutes) dk önce" : Format.when(at, now: store.now))
+            text += " · limit " + (minutes < 1 ? L("az önce", "just now") : minutes < 60 ? L("\(minutes) dk önce", "\(minutes) min ago") : Format.when(at, now: store.now))
         }
         return text
     }
@@ -276,7 +276,7 @@ struct PanelView: View {
     private func shortLeft(_ seconds: Double) -> String {
         let minutes = max(0, Int((seconds / 60).rounded()))
         let d = minutes / 1440, h = minutes % 1440 / 60
-        return d > 0 ? "\(d)g \(h)sa" : h > 0 ? "\(h)sa \(minutes % 60)dk" : "\(minutes)dk"
+        return d > 0 ? L("\(d)g \(h)sa", "\(d)d \(h)h") : h > 0 ? L("\(h)sa \(minutes % 60)dk", "\(h)h \(minutes % 60)m") : L("\(minutes)dk", "\(minutes)m")
     }
 }
 
@@ -291,33 +291,33 @@ struct Welcome: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("LimitJar").font(.system(size: 15, weight: .bold))
+                Text(verbatim: "Limitly").font(.system(size: 15, weight: .bold))
                 Spacer()
-                Segment(options: [(Store.Theme.system, "Oto", "Bilgisayarın ayarını izle"),
-                                  (.light, "☀︎", "Gündüz modu"), (.dark, "☾", "Gece modu")],
+                Segment(options: [(Store.Theme.system, L("Oto", "Auto"), L("Bilgisayarın ayarını izle", "Follow system setting")),
+                                  (.light, "☀︎", L("Gündüz modu", "Light mode")), (.dark, "☾", L("Gece modu", "Dark mode"))],
                         selection: $store.theme)
             }
-            Text("Hoş geldin!").font(.system(size: 22, weight: .heavy))
-            Text("Claude ve Codex limitini üst barda görmek için üç kısa adım var. Hepsini bir kez yapman yeterli.")
+            Text(L("Hoş geldin!", "Welcome!")).font(.system(size: 22, weight: .heavy))
+            Text(L("Claude ve Codex limitini üst barda görmek için üç kısa adım var. Hepsini bir kez yapman yeterli.", "Three quick steps to see your Claude and Codex limits in the menu bar. You only do them once."))
                 .foregroundStyle(Ink.soft)
                 .fixedSize(horizontal: false, vertical: true)
 
-            step(1, "Claude klasörünü seç", done: store.folderLooksRight,
-                 detail: "Açılan pencerede .claude hazır seçili gelir; \"Bu klasörü kullan\"a bas. Token kullanımın hemen görünür.") {
-                Button(store.folder == nil ? "Klasörü seç" : "Başka klasör seç") { store.chooseFolder() }.buttonStyle(Pill())
+            step(1, L("Claude klasörünü seç", "Choose your Claude folder"), done: store.folderLooksRight,
+                 detail: L("Açılan pencerede .claude hazır seçili gelir; \"Bu klasörü kullan\"a bas. Token kullanımın hemen görünür.", "The window opens with .claude selected; click \"Use This Folder\". Your token usage shows up right away.")) {
+                Button(store.folder == nil ? L("Klasörü seç", "Choose Folder") : L("Başka klasör seç", "Choose Another Folder")) { store.chooseFolder() }.buttonStyle(Pill())
             }
-            step(2, "Codex klasörünü seç", done: store.codexFolderLooksRight, skipped: codexSkipped && !store.codexFolderLooksRight,
-                 detail: "Codex (ChatGPT) kullanıyorsan .codex klasörünü seç. Codex limiti ayrıca kurulum istemez.") {
+            step(2, L("Codex klasörünü seç", "Choose your Codex folder"), done: store.codexFolderLooksRight, skipped: codexSkipped && !store.codexFolderLooksRight,
+                 detail: L("Codex (ChatGPT) kullanıyorsan .codex klasörünü seç. Codex limiti ayrıca kurulum istemez.", "If you use Codex (ChatGPT), choose your .codex folder. The Codex limit needs no extra setup.")) {
                 HStack(spacing: 6) {
-                    Button(store.codexFolder == nil ? "Klasörü seç" : "Başka klasör seç") { store.chooseFolder(.codex) }.buttonStyle(Pill())
+                    Button(store.codexFolder == nil ? L("Klasörü seç", "Choose Folder") : L("Başka klasör seç", "Choose Another Folder")) { store.chooseFolder(.codex) }.buttonStyle(Pill())
                     if store.codexFolder == nil {
-                        Button("Kullanmıyorum") { codexSkipped = true }.buttonStyle(Pill())
+                        Button(L("Kullanmıyorum", "I Don't Use It")) { codexSkipped = true }.buttonStyle(Pill())
                     }
                 }
             }
-            step(3, "Claude limitini bağla", done: store.claudeLimitReady,
-                 detail: "Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas, sonra Claude Code'a bir mesaj gönder.") {
-                Button(copied ? "Kopyalandı — Terminal'e yapıştır" : "Kurulum komutunu kopyala") {
+            step(3, L("Claude limitini bağla", "Connect your Claude limit"), done: store.claudeLimitReady,
+                 detail: L("Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas, sonra Claude Code'a bir mesaj gönder.", "Claude Code provides the limit percentage. Copy the command, paste it into Terminal and press Return, then send Claude Code a message.")) {
+                Button(copied ? L("Kopyalandı — Terminal'e yapıştır", "Copied — paste into Terminal") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Setup.command, forType: .string)
                     copied = true
@@ -329,7 +329,7 @@ struct Welcome: View {
             Button {
                 store.onboarded = true
             } label: {
-                Text(allDone ? "Başla" : "Şimdilik geç, sonra yaparım")
+                Text(allDone ? L("Başla", "Get Started") : L("Şimdilik geç, sonra yaparım", "Skip for now"))
                     .fontWeight(.semibold)
                     .foregroundStyle(allDone ? Ink.bg : Ink.ink)
                     .frame(maxWidth: .infinity)
@@ -372,7 +372,7 @@ struct Welcome: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(n). adım: \(title)\(done ? ", tamamlandı" : skipped ? ", atlandı" : "")")
+        .accessibilityLabel(L("\(n). adım: ", "Step \(n): ") + title + (done ? L(", tamamlandı", ", done") : skipped ? L(", atlandı", ", skipped") : ""))
     }
 }
 
@@ -390,7 +390,7 @@ struct ModelRows: View {
     var body: some View {
         let list = rows
         if list.isEmpty {
-            Text("Bu dönemde kullanım yok.").foregroundStyle(Ink.soft)
+            Text(L("Bu dönemde kullanım yok.", "No usage in this period.")).foregroundStyle(Ink.soft)
         }
         ForEach(Array(list.enumerated()), id: \.offset) { i, row in
             let share = period.usage.total > 0 ? Double(row.total) / Double(period.usage.total) : 0
@@ -415,13 +415,14 @@ struct ModelRows: View {
     private var rows: [(name: String, total: Int)] {
         var list = period.models.prefix(4).map { (ModelRows.name($0.model), $0.usage.total) }
         let rest = period.models.dropFirst(4).reduce(0) { $0 + $1.usage.total }
-        if period.models.count > 4 { list.append(("Diğer", rest)) }
+        if period.models.count > 4 { list.append((L("Diğer", "Other"), rest)) }
         return list
     }
 
     private func percent(_ n: Double) -> String {
-        if n > 0 && n < 0.1 { return "<%0,1" }
-        return "%" + n.formatted(.number.precision(.fractionLength(0...(n < 10 ? 1 : 0))).locale(Format.locale))
+        if n > 0 && n < 0.1 { return L("<%0,1", "<0.1%") }
+        let s = n.formatted(.number.precision(.fractionLength(0...(n < 10 ? 1 : 0))).locale(Format.locale))
+        return Lang.turkish ? "%" + s : s + "%"
     }
 
     /// "claude-sonnet-5-5-20261001" → "Sonnet 5.5" · "gpt-5.6-sol" → "GPT-5.6 Sol"
@@ -458,7 +459,7 @@ struct WeekChart: View {
                     Text(day.start.formatted(.dateTime.weekday(.abbreviated).locale(Format.locale)))
                         .font(.system(size: 11)).foregroundStyle(Ink.soft)
                 }
-                .help("\(day.start.formatted(.dateTime.day().month(.wide).locale(Format.locale))): \(Format.tokens(Double(day.total))) token")
+                .help("\(day.start.formatted(.dateTime.day().month(.wide).locale(Format.locale))): \(Format.tokens(Double(day.total))) " + L("token", "tokens"))
             }
         }
         .frame(height: 112)
@@ -541,7 +542,7 @@ enum Setup {
         mkdir -p ~/.claude/limitjar && cat > ~/.claude/limitjar/statusline.sh <<'LIMITJAR'
         \(script.trimmingCharacters(in: .whitespacesAndNewlines))
         LIMITJAR
-        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; cp "$f" "$f.limitjar-yedek" && /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" && /usr/bin/plutil -convert json -r "$f" && echo "LimitJar kuruldu. Şimdi terminalde claude'a bir mesaj gönder." || echo "settings.json içinde zaten bir statusLine var; değiştirilmedi."
+        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; cp "$f" "$f.limitjar-yedek" && /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" && /usr/bin/plutil -convert json -r "$f" && echo "\(L("Limitly kuruldu. Şimdi terminalde claude'a bir mesaj gönder.", "Limitly is set up. Now send claude a message in Terminal."))" || echo "\(L("settings.json içinde zaten bir statusLine var; değiştirilmedi.", "settings.json already has a statusLine; left unchanged."))"
 
         """
     }

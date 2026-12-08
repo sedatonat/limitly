@@ -12,8 +12,8 @@ struct LimitWindow: Equatable {
 
     var remaining: Int { 100 - Int(percent.rounded()) }
     var length: Double { key == "five_hour" ? 5 * hourSeconds : 7 * daySeconds }
-    var title: String { key == "five_hour" ? "\(provider) 5 saatlik" : "\(provider) haftalık" }
-    var balance: String { key == "five_hour" ? "5 saatlik bakiye" : "Haftalık bakiye" }
+    var title: String { key == "five_hour" ? L("\(provider) 5 saatlik", "\(provider) 5-hour") : L("\(provider) haftalık", "\(provider) weekly") }
+    var balance: String { key == "five_hour" ? L("5 saatlik bakiye", "5-hour balance") : L("Haftalık bakiye", "Weekly balance") }
 }
 
 struct Limits: Equatable {
@@ -95,8 +95,9 @@ struct Pace: Equatable {
     /// "1 gün" · "3 saat" · "20 dakika"
     static func span(_ seconds: Double) -> String {
         let hours = seconds / hourSeconds
-        if hours >= 22 { return "\(max(1, Int((hours / 24).rounded()))) gün" }
-        if hours >= 1 { return "\(Int(hours.rounded())) saat" }
-        return "\(max(1, Int((seconds / 60).rounded()))) dakika"
+        if hours >= 22 { let d = max(1, Int((hours / 24).rounded())); return L("\(d) gün", d == 1 ? "1 day" : "\(d) days") }
+        if hours >= 1 { let h = Int(hours.rounded()); return L("\(h) saat", h == 1 ? "1 hour" : "\(h) hours") }
+        let m = max(1, Int((seconds / 60).rounded()))
+        return L("\(m) dakika", m == 1 ? "1 minute" : "\(m) minutes")
     }
 }

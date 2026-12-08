@@ -80,9 +80,9 @@ final class Store: ObservableObject {
         panel.showsHiddenFiles = true
         panel.directoryURL = SharedPlace.realHome.appendingPathComponent(codex ? ".codex" : ".claude", isDirectory: true)
         panel.message = codex
-            ? "Codex klasörünü (.codex) seç. LimitJar yalnız token sayılarını ve limit bilgisini okur."
-            : "Claude Code klasörünü (.claude) seç. LimitJar yalnız token kayıtlarını ve limit dosyasını okur."
-        panel.prompt = "Bu klasörü kullan"
+            ? L("Codex klasörünü (.codex) seç. Limitly yalnız token sayılarını ve limit bilgisini okur.", "Choose your Codex folder (.codex). Limitly only reads token counts and limit usage.")
+            : L("Claude Code klasörünü (.claude) seç. Limitly yalnız token kayıtlarını ve limit dosyasını okur.", "Choose your Claude Code folder (.claude). Limitly only reads token records and the limit file.")
+        panel.prompt = L("Bu klasörü kullan", "Use This Folder")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, var url = panel.url else { return }
         if ["projects", "sessions", "archived_sessions"].contains(url.lastPathComponent) { url.deleteLastPathComponent() }
@@ -183,7 +183,7 @@ final class Store: ObservableObject {
             }
             var problem: String?
             if shouldSave {
-                do { try scanner.save() } catch { problem = "Önbellek yazılamadı: \(error.localizedDescription)" }
+                do { try scanner.save() } catch { problem = L("Önbellek yazılamadı: ", "Could not write cache: ") + error.localizedDescription }
             }
             let error = problem
             let summary = scanner.summary()
@@ -239,7 +239,7 @@ final class Store: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            scanError = "Açılışta başlatma ayarlanamadı: \(error.localizedDescription)"
+            scanError = L("Açılışta başlatma ayarlanamadı: ", "Could not set launch at login: ") + error.localizedDescription
         }
         startsAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -268,16 +268,13 @@ final class Store: ObservableObject {
     var tabSummary: Summary? { tab == .codex ? codexSummary : summary }
 
     /// Üst barda Claude bakiyesi: "Claude %52" (limit verisi varsa).
-    var claudeText: String? { remaining.map { "Claude %\($0)" } }
+    var claudeText: String? { remaining.map { "Claude \(pct($0))" } }
 
     /// Codex limiti (Codex klasörü seçildiyse ve güncel limit bilgisi varsa).
     var codexRemaining: Int? { codexLimits.main?.remaining }
 
-    /// Üst barda Codex bakiyesi: "Codex %79". Klasör seçili ama güncel limit yoksa "Codex –".
-    var codexText: String? {
-        if let codexRemaining { return "Codex %\(codexRemaining)" }
-        return codexFolder == nil ? nil : "Codex –"
-    }
+    /// Üst barda Codex bakiyesi: "Codex %79". Güncel limit yoksa üst barda hiç görünmez.
+    var codexText: String? { codexRemaining.map { "Codex \(pct($0))" } }
 
     /// Bugün Claude ve Codex'te harcanan toplam token (widget için).
     var todayTokens: Int? {
