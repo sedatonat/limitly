@@ -83,6 +83,10 @@ enum PanelRender {
             if let claude = store.folder {
                 let out = claude.appendingPathComponent("limitjar/render", isDirectory: true)
                 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+                // Mağaza görsellerinde hep Claude sekmesi; kullanıcının seçtiği sekme sonra geri konur.
+                let savedTab = store.tab
+                store.tab = .claude
+                defer { store.tab = savedTab }
                 for (name, appearance, settings, fable) in [("magaza-gece", NSAppearance.Name.darkAqua, false, false),
                                                            ("magaza-gunduz", .aqua, false, false),
                                                            ("magaza-fable", .darkAqua, false, true)] {
