@@ -29,6 +29,8 @@ targets:
       - Localization
       - path: ../scripts/statusline.sh
         buildPhase: resources
+      - path: ../scripts/refresh.sh
+        buildPhase: resources
     dependencies:
       - target: Widget_macOS
     settings:

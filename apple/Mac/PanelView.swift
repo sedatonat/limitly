@@ -118,9 +118,9 @@ struct PanelView: View {
             Note {
                 Text(store.limits.calledAt == nil
                      ? L("Limit verisi yok. Claude Code'un limit bilgisini Limitly'ye vermesi için bir kez kurulum yap:", "No limit data yet. Set up once so Claude Code can share its limits with Limitly:")
-                     : L("Claude Code bağlandı ama henüz limit bilgisi göndermedi. Terminalde claude'a bir mesaj gönder.", "Claude Code is connected but has not sent limit data yet. Send claude a message in Terminal."))
+                     : L("Claude Code bağlandı, limit bilgisi birkaç dakika içinde gelir. Gelmezse kurulum komutunu yeniden çalıştır.", "Claude Code is connected; limit data arrives within a few minutes. If it doesn't, run the setup command again."))
                 if store.limits.calledAt == nil {
-                    Text(L("1. Komutu kopyala ve Terminal'e yapıştır.\n2. Terminalde claude'u aç ve bir mesaj gönder.", "1. Copy the command and paste it into Terminal.\n2. Open claude in Terminal and send a message."))
+                    Text(L("Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit birkaç saniye içinde gelir ve sonra 30 dakikada bir kendiliğinden güncellenir.", "Copy the command, paste it into Terminal and press Return. Your limit arrives within seconds, then refreshes on its own every 30 minutes."))
                         .foregroundStyle(Ink.soft)
                     Button(copied ? L("Kopyalandı", "Copied") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                         NSPasteboard.general.clearContents()
@@ -239,6 +239,12 @@ struct PanelView: View {
             Button(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }.buttonStyle(Pill())
             Button(store.codexFolder == nil ? L("Codex klasörünü seç", "Choose Codex Folder") : L("Codex klasörünü değiştir", "Change Codex Folder")) { store.chooseFolder(.codex) }
                 .buttonStyle(Pill())
+            Button(L("Arka plan güncellemesini kaldır", "Remove Background Refresh")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(Setup.removeCommand, forType: .string)
+            }
+            .buttonStyle(Pill())
+            .help(L("Kaldırma komutunu kopyalar; Terminal'e yapıştırıp Enter'a bas.", "Copies the removal command; paste it into Terminal and press Return."))
             Button(L("Limitly'den çık", "Quit Limitly")) { NSApp.terminate(nil) }.buttonStyle(Pill())
         }
         .padding(.top, 10)
@@ -316,7 +322,7 @@ struct Welcome: View {
                 }
             }
             step(3, L("Claude limitini bağla", "Connect your Claude limit"), done: store.claudeLimitReady,
-                 detail: L("Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas, sonra Claude Code'a bir mesaj gönder.", "Claude Code provides the limit percentage. Copy the command, paste it into Terminal and press Return, then send Claude Code a message.")) {
+                 detail: L("Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit sonra 30 dakikada bir kendiliğinden güncellenir.", "Claude Code provides the limit percentage. Copy the command, paste it into Terminal and press Return. Your limit then refreshes on its own every 30 minutes.")) {
                 Button(copied ? L("Kopyalandı — Terminal'e yapıştır", "Copied — paste into Terminal") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Setup.command, forType: .string)
@@ -536,14 +542,42 @@ struct Segment<Value: Hashable>: View {
 /// Durum satırı kurulumu: kullanıcı kopyalayıp Terminal'e yapıştırır.
 /// Uygulama başka bir programın ayar dosyasını kendisi değiştirmez.
 enum Setup {
+    static let agent = "com.sedatonat.limitly.refresh"
+
+    private static func resource(_ name: String) -> String {
+        Bundle.main.url(forResource: name, withExtension: "sh").flatMap { try? String(contentsOf: $0, encoding: .utf8) }?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    /// 1) Durum satırı betiği, 2) 30 dakikada bir limiti tazeleyen arka plan betiği (LaunchAgent).
     static var command: String {
-        let script = Bundle.main.url(forResource: "statusline", withExtension: "sh").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
-        return """
-        mkdir -p ~/.claude/limitjar && cat > ~/.claude/limitjar/statusline.sh <<'LIMITJAR'
-        \(script.trimmingCharacters(in: .whitespacesAndNewlines))
+        """
+        mkdir -p ~/.claude/limitjar ~/Library/LaunchAgents && cat > ~/.claude/limitjar/statusline.sh <<'LIMITJAR'
+        \(resource("statusline"))
         LIMITJAR
-        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; cp "$f" "$f.limitjar-yedek" && /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" && /usr/bin/plutil -convert json -r "$f" && echo "\(L("Limitly kuruldu. Şimdi terminalde claude'a bir mesaj gönder.", "Limitly is set up. Now send claude a message in Terminal."))" || echo "\(L("settings.json içinde zaten bir statusLine var; değiştirilmedi.", "settings.json already has a statusLine; left unchanged."))"
+        cat > ~/.claude/limitjar/refresh.sh <<'LIMITJAR'
+        \(resource("refresh"))
+        LIMITJAR
+        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; cp "$f" "$f.limitjar-yedek" && /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" 2>/dev/null && /usr/bin/plutil -convert json -r "$f" || echo "\(L("Not: settings.json içinde zaten bir statusLine var; değiştirilmedi.", "Note: settings.json already has a statusLine; left unchanged."))"
+        p=~/Library/LaunchAgents/\(agent).plist; cat > "$p" <<LIMITJAR
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+        <plist version="1.0"><dict>
+        <key>Label</key><string>\(agent)</string>
+        <key>ProgramArguments</key><array><string>/bin/sh</string><string>$HOME/.claude/limitjar/refresh.sh</string></array>
+        <key>StartInterval</key><integer>1800</integer>
+        <key>RunAtLoad</key><true/>
+        <key>ProcessType</key><string>Background</string>
+        </dict></plist>
+        LIMITJAR
+        launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; launchctl bootstrap gui/$(id -u) "$p" && echo "\(L("Limitly kuruldu. Claude limiti artık 30 dakikada bir kendiliğinden güncellenir.", "Limitly is set up. Your Claude limit now refreshes on its own every 30 minutes."))"
 
         """
     }
+
+    /// Arka plan güncellemesini kaldırır.
+    static var removeCommand: String {
+        "launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; rm -f ~/Library/LaunchAgents/\(agent).plist ~/.claude/limitjar/refresh.sh && echo \"\(L("Arka plan güncellemesi kaldırıldı.", "Background refresh removed."))\""
+    }
 }
+
