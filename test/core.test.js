@@ -107,3 +107,14 @@ test('betik yalnız limitleri yazar; süresi geçen pencere gösterilmez', { ski
   assert.ok(!fs.readFileSync(path.join(dir, 'limits.json'), 'utf8').includes('gizli'));
   assert.deepStrictEqual(readLimits(dir, NOW).windows.map((w) => w.key), ['seven_day']);
 });
+
+test('widget özeti yalnız yüzde, zaman ve token toplamı taşır', () => {
+  const snapshot = require('../src/snapshot');
+  const s = snapshot.build({ at: NOW, windows: [{ key: 'seven_day', percent: 48, resetsAt: new Date(NOW).toISOString() }] }, 123);
+  assert.deepStrictEqual(s.rows, [{ id: 'seven_day', title: 'Claude haftalık', used: 48, resetsAt: NOW / 1000, window: 604800 }]);
+  assert.deepStrictEqual(Object.keys(s).sort(), ['measuredAt', 'rows', 'todayTokens', 'v']);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'meter-snap-'));
+  assert.strictEqual(snapshot.write(s, dir), true);
+  assert.strictEqual(snapshot.write(s, dir), false);
+  assert.deepStrictEqual(snapshot.build(null, null).rows, []);
+});

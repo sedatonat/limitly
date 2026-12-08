@@ -6,6 +6,7 @@ const path = require('path');
 const { Worker } = require('worker_threads');
 const { readLimits } = require('./limits');
 const format = require('./format');
+const snapshot = require('./snapshot');
 const icon = require('./icon');
 
 const SCAN_EVERY = 30_000;
@@ -124,6 +125,7 @@ function render() {
   if (today) tip.push(`Bugün: ${format.tokens(today.total)} token · ${format.money(today.cost)}`);
   tray.setToolTip(tip.join('\n'));
 
+  snapshot.write(snapshot.build(data.limits, today ? today.total : null));
   sendData();
 }
 

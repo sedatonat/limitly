@@ -26,15 +26,17 @@ function canvas() {
   return { buf, set };
 }
 
-/** Mac üst barı: doluluğa göre dolan halka (şablon görüntü, rengi sistem verir). */
+/** Mac üst barı: logodaki kapaklı halka (şablon görüntü, rengi sistem verir). */
 function ring(percent) {
   const { buf, set } = canvas();
-  const c = SIZE / 2 - 0.5;
+  const cx = SIZE / 2 - 0.5;
+  const cy = 18.5;
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
-      const d = Math.hypot(x - c, y - c);
-      if (d < 8.5 || d > 14) continue;
-      const turn = (Math.atan2(x - c, c - y) / (2 * Math.PI) + 1) % 1;
+      if (y >= 1 && y <= 3 && x >= 9 && x <= 22) set(x, y, [0, 0, 0]);
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < 8 || d > 13) continue;
+      const turn = (Math.atan2(x - cx, cy - y) / (2 * Math.PI) + 1) % 1;
       const filled = percent !== null && turn <= percent / 100;
       set(x, y, [0, 0, 0], filled ? 255 : 70);
     }

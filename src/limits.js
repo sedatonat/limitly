@@ -51,4 +51,4 @@ function readLimits(dir = folder(), now = Date.now()) {
   return { windows, at: mtime(file), calledAt: mtime(path.join(dir, 'last-call')) };
 }
 
-module.exports = { readLimits, parseLimits };
+module.exports = { readLimits, parseLimits, folder };

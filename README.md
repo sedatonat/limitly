@@ -22,6 +22,14 @@ Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Win
 
 Veri yalnız Claude Code çalışırken yenilenir. Claude masaüstü uygulaması durum satırını çalıştırmayabilir. Windows için betik henüz yok.
 
+## Widget (Mac, iPhone, iPad)
+
+Kaynak `widget/` klasöründe. Mac widget'ı, LimitJar uygulamasının yazdığı `~/.claude/limitjar/snapshot.json` dosyasını okur. iPhone ve iPad'de henüz veri bağlantısı yoktur; "ÖRNEK veri" gösterilir.
+
+- Eklemek: Mac'te masaüstüne sağ tıkla → Widget'ları Düzenle → LimitJar.
+- Açık/koyu: widget cihazın görünümünü izler. Elle seçmek için widget'a sağ tıkla (iPhone'da basılı tut) → Widget'ı Düzenle → Görünüm.
+- Derlemek: `cd widget && xcodegen`, sonra Xcode'da `App_macOS` veya `App_iOS`.
+
 ## Komutlar
 ```bash
 npm install
