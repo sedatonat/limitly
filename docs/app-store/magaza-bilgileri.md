@@ -15,8 +15,8 @@ App Store Connect'e girilecek metinler ve cevaplar. Kopyala-yapıştır için ha
 | Fiyat | Ücretsiz |
 | Yaş sınırı | 4+ (soruların hepsine "Hayır") |
 | Telif | © 2026 Sedat Onat |
-| Gizlilik politikası URL | (yayınlanacak — gizlilik.html) |
-| Destek URL | (yayınlanacak — destek.html) |
+| Gizlilik politikası URL | https://www.sedatonat.com/app-privacy |
+| Destek URL | https://www.sedatonat.com/app-contact |
 
 ## Açıklama (TR)
 LimitJar, Claude ve Codex (ChatGPT) aboneliğinizde ne kadar limit kaldığını Mac'inizin üst barında gösterir.
@@ -59,9 +59,9 @@ claude,codex,token,limit,usage,ai,menu bar,chatgpt,claude code,quota
 Info.plist'te `ITSAppUsesNonExemptEncryption = NO` var; ek belge gerekmez.
 
 ## İnceleme notu (App Review Notes, EN)
-LimitJar is a menu bar app (no Dock icon). Click the jar icon in the menu bar to open the panel.
+LimitJar is a menu bar app (no Dock icon). On first launch the menu bar shows "LimitJar'ı kur" (Set up LimitJar); click it to open a welcome panel with three optional steps. "Şimdilik geç" (Skip for now) opens the main panel.
 
-It reads local Claude Code logs (normally ~/.claude) and, optionally, Codex logs (normally ~/.codex) from folders the user selects, using security-scoped bookmarks. On a Mac without Claude Code the panel shows an empty state and a "Choose folder" button; this is expected.
+It reads local Claude Code logs (normally ~/.claude) and, optionally, Codex logs (normally ~/.codex) from folders the user selects, using security-scoped bookmarks. On a Mac without Claude Code or Codex the panel shows an empty state; this is expected.
 
 The limit percentage comes from Claude Code's status line feature: the "Copy setup command" button copies a shell command the user may run themselves in Terminal. The app never runs commands, never modifies files outside its container, and makes no network connections.
 
