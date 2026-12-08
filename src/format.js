@@ -5,7 +5,7 @@ const nf = (digits) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: d
 function tokens(n) {
   if (n >= 1e9) return `${nf(1).format(n / 1e9)} Mr`;
   if (n >= 1e6) return `${nf(1).format(n / 1e6)} Mn`;
-  if (n >= 1e3) return `${nf(0).format(n / 1e3)} B`;
+  if (n >= 1e3) return `${nf(0).format(n / 1e3)} bin`;
   return nf(0).format(n);
 }
 

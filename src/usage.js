@@ -249,7 +249,23 @@ class Scanner {
         .sort((a, b) => b.cost - a.cost || b.total - a.total);
       result[name] = sum;
     }
+    result.days = this.days(daysAgo);
     return result;
+  }
+
+  /** Son 7 günün her biri için toplam (eskiden yeniye): paneldeki grafik. */
+  days(daysAgo) {
+    const days = [6, 5, 4, 3, 2, 1, 0].map((n) => ({ start: daysAgo(n), total: 0, cost: 0 }));
+    for (const [hour, byModel] of Object.entries(this.state.buckets)) {
+      const time = Number(hour) * HOUR;
+      const day = days.findLast((d) => time + HOUR > d.start);
+      if (!day) continue;
+      for (const b of Object.values(byModel)) {
+        day.total += b[0] + b[1] + b[2] + b[3];
+        day.cost += b[4];
+      }
+    }
+    return days;
   }
 }
 

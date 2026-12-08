@@ -118,3 +118,24 @@ test('widget özeti yalnız yüzde, zaman ve token toplamı taşır', () => {
   assert.strictEqual(snapshot.write(s, dir), false);
   assert.deepStrictEqual(snapshot.build(null, null).rows, []);
 });
+
+test('tahmin: hız yüksekse ne kadar önce biteceğini, değilse yeteceğini söyler', () => {
+  const { pace, span } = require('../src/pace');
+  const hour = 3_600_000;
+  // Haftalık pencerenin 66. saatinde %48 kullanılmış (102 saat kalmış).
+  const base = { key: 'seven_day', resetsAt: NOW + 102 * hour, at: NOW, now: NOW };
+  const short = pace({ ...base, used: 48 });
+  assert.deepStrictEqual([short.state, span(short.early), short.cut], ['short', '1 gün', 30]);
+  assert.strictEqual(pace({ ...base, used: 20 }).state, 'enough');
+  assert.strictEqual(pace({ ...base, used: 100 }).state, 'done');
+  assert.strictEqual(pace({ ...base, used: 5, resetsAt: NOW + 167 * hour }).state, 'unknown');
+});
+
+test('son 7 gün gün gün toplanır', () => {
+  const { root, options } = setup();
+  const day = 86_400_000;
+  fs.writeFileSync(path.join(root, 'a.jsonl'), line(1) + line(2, { ts: NOW - 3 * day }) + line(3, { ts: NOW - 20 * day }));
+  const s = new Scanner(options);
+  s.scan();
+  assert.deepStrictEqual(s.summary().days.map((d) => d.total), [0, 0, 0, 150, 0, 0, 150]);
+});

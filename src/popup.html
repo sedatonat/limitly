@@ -8,29 +8,45 @@
 </head>
 <body>
   <main id="app">
-    <section id="limits" aria-label="Limitler"></section>
-    <nav id="tabs">
-      <button data-period="today">Bugün</button>
-      <button data-period="last5h">Son 5 saat</button>
-      <button data-period="week">7 gün</button>
-      <button data-period="month">30 gün</button>
-    </nav>
-    <section id="usage" aria-label="Token harcaması"></section>
-    <section id="show" hidden aria-label="Üst barda göster">
-      <h2>Üst barda göster</h2>
-      <div class="segment">
-        <button data-show="percent">%</button>
-        <button data-show="tokens">Token</button>
-        <button data-show="both">İkisi de</button>
+    <header>
+      <b>LimitJar</b>
+      <div class="segment" id="theme" role="group" aria-label="Görünüm">
+        <button data-theme="system" title="Bilgisayarın ayarını izle">Oto</button>
+        <button data-theme="light" title="Gündüz modu" aria-label="Gündüz modu">☀︎</button>
+        <button data-theme="dark" title="Gece modu" aria-label="Gece modu">☾</button>
       </div>
-      <p id="show-note" class="muted" hidden>Limit bilgisi gelene kadar üst barda token görünür.</p>
+    </header>
+    <section id="limit" aria-label="Limit"></section>
+    <hr>
+    <div class="row">
+      <select id="period" aria-label="Dönem">
+        <option value="today">Bugün</option>
+        <option value="last5h">Son 5 saat</option>
+        <option value="week">7 gün</option>
+        <option value="month">30 gün</option>
+      </select>
+      <b id="total"></b>
+    </div>
+    <section id="models" aria-label="Modele göre"></section>
+    <section id="chart" aria-label="Son 7 gün"></section>
+    <section id="settings" hidden aria-label="Ayarlar">
+      <div id="show">
+        <h2>Üst barda göster</h2>
+        <div class="segment wide">
+          <button data-show="percent">%</button>
+          <button data-show="tokens">Token</button>
+          <button data-show="both">İkisi de</button>
+        </div>
+      </div>
+      <button id="quit">LimitJar'dan çık</button>
     </section>
     <footer>
       <span id="status"></span>
-      <button id="refresh">Yenile</button>
-      <button id="quit">Çıkış</button>
+      <button id="refresh">↻ Yenile</button>
+      <button id="gear" aria-label="Ayarlar" aria-expanded="false">⚙︎</button>
     </footer>
   </main>
+  <script src="pace.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

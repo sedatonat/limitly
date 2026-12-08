@@ -44,11 +44,11 @@ function ring(percent) {
   return buf;
 }
 
-/** Windows tepsisi: renkli zemin üzerinde yüzde rakamı. */
+/** Windows tepsisi: renkli zemin üzerinde kalan yüzde. */
 function badge(percent) {
   const { buf, set } = canvas();
   const color =
-    percent === null ? [100, 100, 100] : percent >= 90 ? [190, 40, 40] : percent >= 70 ? [180, 110, 0] : [40, 110, 80];
+    percent === null ? [100, 100, 100] : percent <= 10 ? [190, 40, 40] : percent <= 30 ? [180, 110, 0] : [40, 110, 80];
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) set(x, y, color);
   const text = percent === null ? '--' : String(Math.round(percent));
   const scale = text.length > 2 ? 2 : 4;

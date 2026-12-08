@@ -3,9 +3,10 @@
 Claude token harcamasını ve abonelik limit doluluğunu Mac üst barında / Windows sistem tepsisinde gösterir.
 
 ## Ne gösterir
-- **Limit doluluğu:** 5 saatlik ve haftalık pencereler, sıfırlanma süresi.
-- **Token:** bugün, son 5 saat, 7 gün, 30 gün; girdi / çıktı / önbellek ve modele göre dağılım.
-- **Üst bar seçimi (Mac):** açılır pencerede `%`, `Token` ya da `İkisi de`.
+- **Kalan limit:** 5 saatlik ve haftalık pencereler, yenilenmeye kalan süre ve bu hızla yetip yetmeyeceğinin tahmini.
+- **Token:** bugün, son 5 saat, 7 gün, 30 gün; modele göre dağılım ve son 7 günün grafiği. Girdi / çıktı / önbellek ayrıntısı toplamın üzerine gelince görünür.
+- **Gündüz / gece:** panelin üstünde `Oto`, `☀︎`, `☾`.
+- **Üst bar seçimi (Mac):** `⚙︎` altında `%`, `Token` ya da `İkisi de`.
 - **Maliyet:** API liste fiyatıyla tahmin. Abonelikte ödenen tutar değildir.
 
 ## Veri nereden gelir

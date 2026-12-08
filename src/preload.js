@@ -8,5 +8,6 @@ contextBridge.exposeInMainWorld('meter', {
   refresh: () => ipcRenderer.send('refresh'),
   quit: () => ipcRenderer.send('quit'),
   show: (value) => ipcRenderer.send('show', value),
+  theme: (value) => ipcRenderer.send('theme', value),
   height: (h) => ipcRenderer.send('height', h),
 });

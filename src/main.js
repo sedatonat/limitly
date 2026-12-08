@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, nativeTheme, screen } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { Worker } = require('worker_threads');
@@ -19,7 +19,8 @@ let win;
 let worker;
 let scanning = false;
 let hiddenAt = 0;
-let settings = { show: 'both' }; // both | percent | tokens
+// show: both | percent | tokens · theme: system | light | dark
+let settings = { show: 'both', theme: 'system' };
 
 const data = { usage: null, progress: null, limits: null, limitsNote: null, usageError: null, updatedAt: null };
 
@@ -108,7 +109,8 @@ function render() {
   const stale = Boolean(data.limits && data.limits.stale);
   const windows = data.limits ? data.limits.windows : [];
   const main = windows.find((w) => w.key === 'five_hour') || windows.find((w) => w.key === 'seven_day');
-  const percent = main ? Math.round(main.percent) : null;
+  // Her yerde KALAN yüzde gösterilir (panel ve widget ile aynı).
+  const percent = main ? 100 - Math.round(main.percent) : null;
   const today = data.usage && data.usage.today;
 
   tray.setImage(trayImage(percent));
@@ -121,7 +123,7 @@ function render() {
   if (isMac) tray.setTitle(` ${parts.join(' · ')}`, { fontType: 'monospacedDigit' });
 
   const tip = ['LimitJar'];
-  if (main) tip.push(`${main.label}: ${stale ? '~' : ''}%${percent}`);
+  if (main) tip.push(`${main.label}: ${stale ? '~' : ''}%${percent} kaldı`);
   if (today) tip.push(`Bugün: ${format.tokens(today.total)} token · ${format.money(today.cost)}`);
   tray.setToolTip(tip.join('\n'));
 
@@ -130,7 +132,7 @@ function render() {
 }
 
 function sendData() {
-  if (win && !win.isDestroyed()) win.webContents.send('data', { ...data, show: settings.show, isMac });
+  if (win && !win.isDestroyed()) win.webContents.send('data', { ...data, show: settings.show, theme: settings.theme, isMac });
 }
 
 function createWindow() {
@@ -185,6 +187,17 @@ function setShow(value) {
   render();
 }
 
+const THEMES = ['system', 'light', 'dark'];
+
+function setTheme(value) {
+  if (!THEMES.includes(value)) return;
+  settings.theme = value;
+  // Paneldeki açık/koyu renkler bu ayarı izler.
+  nativeTheme.themeSource = value;
+  saveSettings();
+  sendData();
+}
+
 function contextMenu() {
   const option = (value, label) => ({
     label,
@@ -222,6 +235,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     if (isMac) app.dock.hide();
     loadSettings();
+    if (THEMES.includes(settings.theme)) nativeTheme.themeSource = settings.theme;
     tray = new Tray(trayImage(null));
     createWindow();
     tray.on('click', toggleWindow);
@@ -230,10 +244,13 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('ready', () => render());
     ipcMain.on('refresh', () => refresh());
     ipcMain.on('show', (_e, value) => setShow(value));
+    ipcMain.on('theme', (_e, value) => setTheme(value));
     ipcMain.on('quit', () => app.quit());
     ipcMain.on('height', (_e, h) => {
       if (!Number.isFinite(h)) return;
-      win.setSize(WIDTH, Math.round(Math.min(Math.max(h, 200), 820)));
+      // Küçük ekranda panel taşmasın; fazlası kaydırılır.
+      const { workArea } = screen.getDisplayNearestPoint(tray.getBounds());
+      win.setSize(WIDTH, Math.round(Math.min(Math.max(h, 200), workArea.height - 8)));
       if (win.isVisible()) placeWindow();
     });
 
