@@ -53,7 +53,7 @@ struct EntryView: View {
         case .accessoryRectangular: RectanglePil(snapshot: entry.snapshot, now: entry.date)
         case .accessoryCircular: CirclePil(snapshot: entry.snapshot, now: entry.date)
         case .accessoryInline:
-            Text(tightest(entry.snapshot, entry.date).map { L("\($0.shortTitle) %\($0.remaining) kaldı", "\($0.shortTitle) \($0.remaining)% left") } ?? L("Limitly: veri yok", "Limitly: no data"))
+            Text(tightest(entry.snapshot, entry.date).map { shortStatus($0, entry.snapshot.used) } ?? L("Limitly: veri yok", "Limitly: no data"))
         #endif
         default: MediumPil(snapshot: entry.snapshot, now: entry.date)
         }

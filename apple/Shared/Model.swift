@@ -9,6 +9,8 @@ struct LimitRow: Codable, Identifiable {
 
     var remaining: Int { Int((100 - min(max(used, 0), 100)).rounded()) }
     var reset: Date? { resetsAt.map { Date(timeIntervalSince1970: $0) } }
+    /// Gösterilecek yüzde: kullanılan (used = true) ya da kalan.
+    func shown(_ used: Bool) -> Int { used ? 100 - remaining : remaining }
     var shortTitle: String { id == "five_hour" ? L("5 saat", "5 hours") : L("Hafta", "Week") }
 
     /// Sıfırlanma geçtiyse eldeki yüzde artık geçerli değildir.
@@ -26,6 +28,10 @@ struct Snapshot: Codable {
     var measuredAt: Double?
     var todayTokens: Double?
     var isSample: Bool? = nil
+    /// Mac'teki "kullanılanı göster" ayarı (eski özetlerde yok: kalan gösterilir).
+    var showUsed: Bool? = nil
+
+    var used: Bool { showUsed ?? false }
 
     static let empty = Snapshot(rows: [])
 
@@ -36,7 +42,7 @@ struct Snapshot: Codable {
                 LimitRow(id: "five_hour", title: L("Claude 5 saatlik", "Claude 5-hour"), used: 82, resetsAt: now + 1.5 * 3600, window: 5 * 3600),
                 LimitRow(id: "seven_day", title: L("Claude haftalık", "Claude weekly"), used: 48, resetsAt: now + 4 * 86400, window: 7 * 86400),
             ],
-            measuredAt: now - 120, todayTokens: 1_200_000_000, isSample: true)
+            measuredAt: now - 120, todayTokens: 1_200_000_000, isSample: true, showUsed: true)
     }
 
     /// Mac'te Limitly uygulamasının yazdığı özet okunur (en yenisi).

@@ -23,7 +23,7 @@ final class Store: ObservableObject {
     /// Panelde hangi araç gösteriliyor.
     @Published var tab: Provider { didSet { defaults.set(tab.rawValue, forKey: "tab") } }
     /// Yüzde kullanılan limit mi (Claude'un kendi sayfasındaki gibi), kalan limit mi gösterilsin.
-    @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed") } }
+    @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed"); writeSnapshot() } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
     @Published private(set) var codexFolder: URL?
     @Published private(set) var codexSummary: Summary?
@@ -210,7 +210,7 @@ final class Store: ObservableObject {
                      resetsAt: $0.resetsAt?.timeIntervalSince1970, window: $0.length)
         }
         let snapshot = Snapshot(rows: rows, measuredAt: (limits.at ?? codexLimits.at).map { $0.timeIntervalSince1970.rounded() },
-                                todayTokens: todayTokens.map(Double.init))
+                                todayTokens: todayTokens.map(Double.init), showUsed: showUsed)
         guard let data = try? JSONEncoder().encode(snapshot), data != lastSnapshot else { return }
         var wrote = false
         for url in SharedPlace.snapshotFiles {

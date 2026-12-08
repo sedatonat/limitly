@@ -68,10 +68,11 @@ enum PanelRender {
                     }
                 }
             }
-            // Üst bar uyarısı örnekleri (bakiye %30 sarı, %10 kırmızı; normal %52).
-            for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
-                                  ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude \(pct(30))", alert: .warn)),
-                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude \(pct(10))", alert: .bad)),
+            // Üst bar uyarısı örnekleri (kalan %30 sarı, %10 kırmızı; normal %44 kalan).
+            let u = store.showUsed
+            for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 44, used: u)),
+                                  ("ustbar-sari", RingIcon.pill(remaining: 30, used: u, text: "Claude \(pct(store.shown(30)))", alert: .warn)),
+                                  ("ustbar-kirmizi", RingIcon.pill(remaining: 10, used: u, text: "Claude \(pct(store.shown(10)))", alert: .bad)),
                                   ("ustbar-fable", RingIcon.fable(chats: 1))] {
                 let size = NSSize(width: image.size.width * 3, height: image.size.height * 3)
                 let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
@@ -108,11 +109,12 @@ enum PanelRender {
                     host.cacheDisplay(in: host.bounds, to: rep)
                     try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("\(name).png"))
                 }
-                for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 52)),
-                                      ("ustbar-sari", RingIcon.pill(remaining: 30, text: "Claude \(pct(30))", alert: .warn)),
-                                      ("ustbar-kirmizi", RingIcon.pill(remaining: 10, text: "Claude \(pct(10))", alert: .bad)),
-                                      ("ustbar-codex-sari", RingIcon.tag("Codex \(pct(30))", alert: .warn)),
-                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex \(pct(10))", alert: .bad)),
+                let u = store.showUsed
+                for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 44, used: u)),
+                                      ("ustbar-sari", RingIcon.pill(remaining: 30, used: u, text: "Claude \(pct(store.shown(30)))", alert: .warn)),
+                                      ("ustbar-kirmizi", RingIcon.pill(remaining: 10, used: u, text: "Claude \(pct(store.shown(10)))", alert: .bad)),
+                                      ("ustbar-codex-sari", RingIcon.tag("Codex \(pct(store.shown(30)))", alert: .warn)),
+                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex \(pct(store.shown(10)))", alert: .bad)),
                                       ("ustbar-fable", RingIcon.fable(chats: 1))] {
                     let size = NSSize(width: image.size.width * 6, height: image.size.height * 6)
                     let big = NSImage(size: size, flipped: false) { rect in image.draw(in: rect); return true }
@@ -126,7 +128,7 @@ enum PanelRender {
     }
 }
 
-/// Üst bar simgesi: logodaki kapaklı halka. Dolu kısım kalan limit kadar.
+/// Üst bar simgesi: logodaki halka. Dolu kısım kullanılan (ya da kalan) limit kadar.
 /// Şablon görüntü: rengini sistem verir (açık/koyu üst bar).
 enum RingIcon {
     /// used: halkanın dolu kısmı kullanılan limit; değilse kalan limit.

@@ -10,17 +10,17 @@ const path = require('path');
 
 const T = {
   tr: {
-    claude: 'Claude %52', codex: 'Codex %71', clock: 'Sal 8 Ara 08:00', tag: 'Claude ve Codex limit takibi',
-    s1: ['Claude ve Codex<br>limitin üst barda.', 'Haftalık ve 5 saatlik bakiye, kalan süre ve bu hızla limitin yetip yetmeyeceği — Claude ve Codex için, tek bakışta.'],
-    s2: ['Limit dolarken<br>renk değiştirir.', 'Claude ya da Codex limiti azalınca o taraf sarıya, sonra kırmızıya döner. Gözünün ucuyla bile fark edersin.'],
+    claude: 'Claude %58', codex: 'Codex %29', clock: 'Sal 8 Ara 08:00', tag: 'Claude ve Codex limit takibi',
+    s1: ['Claude ve Codex<br>limitin üst barda.', 'Haftalık ve 5 saatlik kullanım, geçen süre ve bu hızla limitin yetip yetmeyeceği — Claude ve Codex için, tek bakışta.'],
+    s2: ['Limit dolarken<br>renk değiştirir.', 'Claude ya da Codex limiti dolmaya yaklaşınca o taraf sarıya, sonra kırmızıya döner. Gözünün ucuyla bile fark edersin.'],
     states: ['Normal', 'Claude limiti azaldı', 'Codex limiti bitmek üzere'],
     s3: ['Fable çalışırken<br>haber verir.', 'Bir Claude Code sohbeti Fable ile yanıt veriyorsa üst barda mor “Fable” uyarısı çıkar.'],
     s4: ['Hangi model<br>ne kadar harcadı?', 'Bugün, bu hafta, bu ay: token kullanımı modellere göre ve son 7 günün grafiği. Açık ve koyu görünüm.'],
   },
   en: {
-    claude: 'Claude 52%', codex: 'Codex 71%', clock: 'Tue Dec 8 8:00 AM', tag: 'AI Limit Tracker',
-    s1: ['Claude and Codex<br>limits in your<br>menu bar.', 'Weekly and 5-hour balance, time left, and whether your limit will last at this pace — for Claude and Codex, at a glance.'],
-    s2: ['Changes color<br>as limits run low.', 'When your Claude or Codex limit gets low, that side turns yellow, then red. You notice it out of the corner of your eye.'],
+    claude: 'Claude 58%', codex: 'Codex 29%', clock: 'Tue Dec 8 8:00 AM', tag: 'AI Limit Tracker',
+    s1: ['Claude and Codex<br>limits in your<br>menu bar.', 'Weekly and 5-hour usage, time elapsed, and whether your limit will last at this pace — for Claude and Codex, at a glance.'],
+    s2: ['Changes color<br>as limits run low.', 'When your Claude or Codex limit is nearly used up, that side turns yellow, then red. You notice it out of the corner of your eye.'],
     states: ['Normal', 'Claude limit running low', 'Codex limit almost out'],
     s3: ['Tells you when<br>Fable is working.', 'When a Claude Code chat is answered by Fable, a purple “Fable” badge appears in the menu bar.'],
     s4: ['Which model<br>used how much?', 'Today, this week, this month: token usage by model and a 7-day chart. Light and dark appearance.'],

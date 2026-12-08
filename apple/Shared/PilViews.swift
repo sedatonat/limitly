@@ -39,6 +39,7 @@ enum Palette {
 struct PilBar: View {
     let row: LimitRow
     let now: Date
+    var used = false
     var fill: Color? = nil
     var track: Color = Palette.track
     var mark: Color = Palette.ink
@@ -51,9 +52,11 @@ struct PilBar: View {
                 if !expired {
                     Capsule()
                         .fill(fill ?? Palette.level(row.remaining))
-                        .frame(width: geo.size.width * CGFloat(row.remaining) / 100)
+                        .frame(width: geo.size.width * CGFloat(row.shown(used)) / 100)
                         .widgetAccentable()
-                    if let time = row.timeLeft(at: now) {
+                    // İnce çizgi: kalan gösteriliyorsa kalan süre, kullanılan gösteriliyorsa geçen süre.
+                    if let left = row.timeLeft(at: now) {
+                        let time = used ? 1 - left : left
                         Rectangle().fill(mark)
                             .frame(width: 2, height: geo.size.height + 6)
                             .offset(x: (geo.size.width - 2) * time)
@@ -64,12 +67,23 @@ struct PilBar: View {
         .frame(height: 8)
         .accessibilityElement()
         .accessibilityLabel(row.title)
-        .accessibilityValue(row.expired(at: now) ? L("veri bekleniyor", "waiting for data") : L("yüzde \(row.remaining) kaldı", "\(row.remaining) percent left"))
+        .accessibilityValue(row.expired(at: now) ? L("veri bekleniyor", "waiting for data") : status(row, used))
     }
 }
 
-private func percent(_ row: LimitRow, _ now: Date) -> String {
-    row.expired(at: now) ? "—" : pct(row.remaining)
+/// "yüzde 56 kullanıldı" / "yüzde 44 kaldı" (ekran okuyucu için).
+private func status(_ row: LimitRow, _ used: Bool) -> String {
+    used ? L("yüzde \(row.shown(true)) kullanıldı", "\(row.shown(true)) percent used") : L("yüzde \(row.remaining) kaldı", "\(row.remaining) percent left")
+}
+
+/// Kilit ekranı kısa yazısı: "Hafta %56 kullanıldı" / "Hafta %44 kaldı".
+func shortStatus(_ row: LimitRow, _ used: Bool) -> String {
+    used ? L("\(row.shortTitle) %\(row.shown(true)) kullanıldı", "\(row.shortTitle) \(row.shown(true))% used")
+         : L("\(row.shortTitle) %\(row.remaining) kaldı", "\(row.shortTitle) \(row.remaining)% left")
+}
+
+private func percent(_ row: LimitRow, _ now: Date, _ used: Bool) -> String {
+    row.expired(at: now) ? "—" : pct(row.shown(used))
 }
 
 private func measured(_ snapshot: Snapshot, _ now: Date) -> String {
@@ -82,7 +96,7 @@ struct NoData: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: "Limitly").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
-            Text(L("Limit verisi yok. Mac'te Limitly açıkken terminalde Claude'a bir mesaj gönder.", "No limit data. With Limitly open on your Mac, send Claude a message in Terminal."))
+            Text(L("Limit verisi yok. Mac'te Limitly'yi aç ve kurulumu tamamla.", "No limit data. Open Limitly on your Mac and finish setup."))
                 .font(.system(size: 12)).foregroundStyle(Palette.soft)
             Spacer(minLength: 0)
         }
@@ -104,9 +118,9 @@ struct SmallPil: View {
                         HStack {
                             Text(row.shortTitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
                             Spacer()
-                            Text(percent(row, now)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                            Text(percent(row, now, snapshot.used)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
                         }
-                        PilBar(row: row, now: now)
+                        PilBar(row: row, now: now, used: snapshot.used)
                         if snapshot.rows.count == 1, let reset = row.reset {
                             Text(row.expired(at: now) ? L("yenilendi, veri bekleniyor", "reset, waiting for data") : L("\(Format.when(reset, now: now)) yenilenir", "resets \(Format.when(reset, now: now))"))
                                 .font(.system(size: 12)).foregroundStyle(Palette.soft)
@@ -136,7 +150,7 @@ struct MediumPil: View {
                 HStack {
                     Text(verbatim: "Limitly").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.ink)
                     Spacer()
-                    Text(L("kalan", "left")).font(.system(size: 12)).foregroundStyle(Palette.soft)
+                    Text(snapshot.used ? L("kullanılan", "used") : L("kalan", "left")).font(.system(size: 12)).foregroundStyle(Palette.soft)
                 }
                 ForEach(snapshot.rows) { row in
                     VStack(spacing: 5) {
@@ -145,7 +159,7 @@ struct MediumPil: View {
                             Spacer()
                             Text(detail(row)).font(.system(size: 12)).foregroundStyle(Palette.soft)
                         }
-                        PilBar(row: row, now: now)
+                        PilBar(row: row, now: now, used: snapshot.used)
                     }
                 }
                 Spacer(minLength: 0)
@@ -163,8 +177,8 @@ struct MediumPil: View {
 
     private func detail(_ row: LimitRow) -> String {
         if row.expired(at: now) { return L("veri bekleniyor", "waiting for data") }
-        guard let reset = row.reset else { return percent(row, now) }
-        return "\(percent(row, now)) · \(Format.when(reset, now: now))"
+        guard let reset = row.reset else { return percent(row, now, snapshot.used) }
+        return "\(percent(row, now, snapshot.used)) · \(Format.when(reset, now: now))"
     }
 }
 
@@ -183,10 +197,10 @@ struct RectanglePil: View {
                 Text(L("Limitly: veri yok", "Limitly: no data")).font(.system(size: 12))
             }
             ForEach(snapshot.rows) { row in
-                PilBar(row: row, now: now, fill: .primary, track: .primary.opacity(0.25), mark: .primary)
+                PilBar(row: row, now: now, used: snapshot.used, fill: .primary, track: .primary.opacity(0.25), mark: .primary)
             }
             if let row = tightest(snapshot, now) {
-                Text(L("\(row.shortTitle) %\(row.remaining) kaldı", "\(row.shortTitle) \(row.remaining)% left") + (snapshot.isSample == true ? L(" · ÖRNEK", " · SAMPLE") : ""))
+                Text(shortStatus(row, snapshot.used) + (snapshot.isSample == true ? L(" · ÖRNEK", " · SAMPLE") : ""))
                     .font(.system(size: 12, weight: .semibold))
             }
         }
@@ -200,7 +214,7 @@ struct CirclePil: View {
     var body: some View {
         let row = tightest(snapshot, now)
         VStack(spacing: 0) {
-            Text(row.map { pct($0.remaining) } ?? "—").font(.system(size: 17, weight: .bold))
+            Text(row.map { pct($0.shown(snapshot.used)) } ?? "—").font(.system(size: 17, weight: .bold))
             Text(row?.shortTitle ?? L("veri", "data")).font(.system(size: 10))
         }
     }
