@@ -266,7 +266,7 @@ struct PanelView: View {
 
     private var status: String {
         guard let updated = store.updatedAt else { return "" }
-        var text = L("Güncellendi ", "Updated ") + "\(updated.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Format.locale)))"
+        var text = L("Güncellendi ", "Updated ") + "\(updated.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits).locale(Format.locale)))"
         if let at = store.tabLimits.at {
             let minutes = Int(store.now.timeIntervalSince(at) / 60)
             text += " · limit " + (minutes < 1 ? L("az önce", "just now") : minutes < 60 ? L("\(minutes) dk önce", "\(minutes) min ago") : Format.when(at, now: store.now))

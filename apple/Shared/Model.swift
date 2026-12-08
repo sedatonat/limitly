@@ -97,7 +97,7 @@ enum Format {
 
     /// Bugünse "18:10", değilse "Cmt 13:00".
     static func when(_ date: Date, now: Date) -> String {
-        var style = Date.FormatStyle.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+        var style = Date.FormatStyle.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
         if !Calendar.current.isDate(date, inSameDayAs: now) { style = style.weekday(.abbreviated) }
         return date.formatted(style.locale(locale))
     }
