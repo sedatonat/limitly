@@ -33,11 +33,13 @@ function write(snapshot, dir = folder()) {
   const text = JSON.stringify(snapshot);
   const file = path.join(dir, 'snapshot.json');
   if (file + text === last) return false;
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 10)}.tmp`;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(`${file}.tmp`, text, { mode: 0o600 });
-    fs.renameSync(`${file}.tmp`, file);
+    fs.writeFileSync(tmp, text, { mode: 0o600 });
+    fs.renameSync(tmp, file);
   } catch {
+    fs.rmSync(tmp, { force: true });
     return false; // yazılamazsa uygulama çalışmaya devam etsin
   }
   last = file + text;

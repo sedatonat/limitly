@@ -35,7 +35,8 @@ Kaynak `widget/` klasöründe. Mac widget'ı, LimitJar uygulamasının yazdığ�
 ```bash
 npm install
 npm start          # uygulamayı aç
-npm test           # çekirdek testleri
+npm test           # çekirdek ve çakışma testleri
+npm run bench      # hız ölçümü (gerçek kayıtları yalnız okur)
 npm run report     # arayüzsüz özet
 npm run dist:mac   # Mac .dmg  (dist/)
 npm run dist:win   # Windows x64 .zip  (dist/) · açıp "LimitJar.exe" çalıştır
