@@ -72,6 +72,11 @@ test('maliyet ve bilinmeyen model', () => {
   const t = { input: 1e6, output: 1e6, write5m: 0, write1h: 1e6, read: 1e6 };
   assert.strictEqual(costOf('claude-opus-5-5', t), 4 + 20 + 8 + 0.2);
   assert.strictEqual(costOf('claude-yeni-9', t), null);
+  assert.strictEqual(costOf('claude-fable-5-1', t), 10 + 50 + 20 + 0.25);
+  assert.strictEqual(costOf('claude-opus-4-20250514', t), 15 + 75 + 30 + 1.5);
+  assert.strictEqual(costOf('claude-opus-4-1-20250805', t), 15 + 75 + 30 + 1.5);
+  assert.strictEqual(costOf('claude-haiku-4-5-20251001', t), 1 + 5 + 2 + 0.1);
+  assert.strictEqual(costOf('claude-opus-5-9', t), null);
 });
 
 test('durum satırı limitleri okunur, eksik pencere atlanır', () => {
