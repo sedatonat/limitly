@@ -52,7 +52,7 @@ app.whenReady().then(async () => {
   write(path.join(root, 'docs/logo.svg'), rounded);
   write(path.join(root, 'build/icon.png'), mac.toPNG());
 
-  const set = path.join(root, 'widget/App/Assets.xcassets/AppIcon.appiconset');
+  const set = path.join(root, 'apple/App/Assets.xcassets/AppIcon.appiconset');
   const images = [{ idiom: 'universal', platform: 'ios', size: '1024x1024', filename: 'ios.png' }];
 
   // App Store saydamlık kanalı istemez: JPEG üzerinden geçirilince kanal kalkar.

@@ -1,0 +1,83 @@
+import Foundation
+
+// Abonelik limit doluluğu. Uygulama hiçbir oturum anahtarı okumaz ve internete
+// bağlanmaz. Claude Code, durum satırı betiğine limit bilgisini resmî olarak
+// verir; betik onu ~/.claude/limitjar/limits.json dosyasına yazar.
+
+struct LimitWindow: Equatable {
+    let key: String          // five_hour | seven_day
+    let percent: Double      // kullanılan, 0...100
+    let resetsAt: Date?
+
+    var remaining: Int { 100 - Int(percent.rounded()) }
+    var length: Double { key == "five_hour" ? 5 * hourSeconds : 7 * daySeconds }
+    var title: String { key == "five_hour" ? "Claude 5 saatlik" : "Claude haftalık" }
+    var balance: String { key == "five_hour" ? "5 saatlik bakiye" : "Haftalık bakiye" }
+}
+
+struct Limits: Equatable {
+    var windows: [LimitWindow] = []
+    var at: Date?          // verinin yazıldığı an
+    var calledAt: Date?    // Claude Code betiği en son ne zaman çalıştırdı
+
+    /// 5 saatlik pencere yoksa haftalık.
+    var main: LimitWindow? { windows.first { $0.key == "five_hour" } ?? windows.first { $0.key == "seven_day" } }
+
+    static func parse(_ data: Data, now: Date = Date()) -> [LimitWindow] {
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return ["five_hour", "seven_day"].compactMap { key in
+            guard let w = body[key] as? [String: Any], let used = w["used_percentage"] as? NSNumber,
+                  CFGetTypeID(used) != CFBooleanGetTypeID() else { return nil }
+            let resets = (w["resets_at"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
+            if let resets, resets < now { return nil } // süresi geçmiş pencere gösterilmez
+            return LimitWindow(key: key, percent: min(max(used.doubleValue, 0), 100), resetsAt: resets)
+        }
+    }
+
+    static func read(folder: URL, now: Date = Date()) -> Limits {
+        let file = folder.appendingPathComponent("limits.json")
+        let mtime = { (url: URL) in try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+        let windows = (try? Data(contentsOf: file)).map { parse($0, now: now) } ?? []
+        return Limits(windows: windows, at: mtime(file), calledAt: mtime(folder.appendingPathComponent("last-call")))
+    }
+}
+
+/// "Bu hızla limit yeter mi?" Pencerenin başından ölçüm anına kadarki ortalama hız ileriye uzatılır.
+struct Pace: Equatable {
+    enum State { case done, unknown, enough, short }
+    var state: State
+    var timeLeft: Double?      // 0...1
+    var early: Double = 0      // saniye: limit yenilenmeden ne kadar önce biter
+    var cut = 0                // yetmesi için harcamayı yüzde kaç azaltmalı
+
+    init(state: State, timeLeft: Double?, early: Double = 0, cut: Int = 0) {
+        self.state = state; self.timeLeft = timeLeft; self.early = early; self.cut = cut
+    }
+
+    init(window w: LimitWindow, at: Date?, now: Date = Date()) {
+        let length = w.length
+        let timeLeft = w.resetsAt.map { min(1, max(0, $0.timeIntervalSince(now) / length)) }
+        if w.percent >= 100 { self.init(state: .done, timeLeft: timeLeft); return }
+        guard let resets = w.resetsAt?.timeIntervalSince1970, let at = at?.timeIntervalSince1970 else {
+            self.init(state: .unknown, timeLeft: timeLeft); return
+        }
+        if w.percent <= 0 { self.init(state: .enough, timeLeft: timeLeft); return }
+        let elapsed = length - (resets - at)
+        // Pencerenin ilk onda birinde ortalama hız yanıltır.
+        if elapsed < length / 10 { self.init(state: .unknown, timeLeft: timeLeft); return }
+        let rate = w.percent / elapsed
+        let early = resets - (at + (100 - w.percent) / rate)
+        if early <= 0 { self.init(state: .enough, timeLeft: timeLeft); return }
+        let needed = (100 - w.percent) / (resets - at)
+        let cut = min(95, max(5, Int(((1 - needed / rate) * 20).rounded()) * 5))
+        self.init(state: .short, timeLeft: timeLeft, early: early, cut: cut)
+    }
+
+    /// "1 gün" · "3 saat" · "20 dakika"
+    static func span(_ seconds: Double) -> String {
+        let hours = seconds / hourSeconds
+        if hours >= 22 { return "\(max(1, Int((hours / 24).rounded()))) gün" }
+        if hours >= 1 { return "\(Int(hours.rounded())) saat" }
+        return "\(max(1, Int((seconds / 60).rounded()))) dakika"
+    }
+}

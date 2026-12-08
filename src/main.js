@@ -106,7 +106,6 @@ function trayImage(percent) {
 
 function render() {
   // 5 saatlik pencere yoksa haftalık limit gösterilir.
-  const stale = Boolean(data.limits && data.limits.stale);
   const windows = data.limits ? data.limits.windows : [];
   const main = windows.find((w) => w.key === 'five_hour') || windows.find((w) => w.key === 'seven_day');
   // Her yerde KALAN yüzde gösterilir (panel ve widget ile aynı).
@@ -116,14 +115,14 @@ function render() {
   tray.setImage(trayImage(percent));
 
   const parts = [];
-  if (settings.show !== 'tokens' && percent !== null) parts.push(`${stale ? '~' : ''}%${percent}`);
+  if (settings.show !== 'tokens' && percent !== null) parts.push(`%${percent}`);
   if (settings.show !== 'percent' || percent === null) {
     parts.push(today ? format.tokens(today.total) : '…');
   }
   if (isMac) tray.setTitle(` ${parts.join(' · ')}`, { fontType: 'monospacedDigit' });
 
   const tip = ['LimitJar'];
-  if (main) tip.push(`${main.label}: ${stale ? '~' : ''}%${percent} kaldı`);
+  if (main) tip.push(`${main.label} bakiye: %${percent}`);
   if (today) tip.push(`Bugün: ${format.tokens(today.total)} token`);
   tray.setToolTip(tip.join('\n'));
 

@@ -6,6 +6,7 @@ const tokens = (n) =>
 const $ = (id) => document.getElementById(id);
 
 const NAMES = { five_hour: '5 saatlik', seven_day: 'haftalık' };
+const BALANCE = { five_hour: '5 saatlik bakiye', seven_day: 'Haftalık bakiye' };
 const { pace, span } = window.limitPace;
 
 let period = 'today';
@@ -65,8 +66,8 @@ function limitBlock(data) {
   const level = left <= 10 ? 'bad' : left <= 30 || result.state === 'short' ? 'warn' : 'ok';
 
   const nodes = [
-    el('div', { className: 'giant' }, `${data.limits.stale ? '~' : ''}%${left}`),
-    el('div', { className: 'row' }, el('b', {}, `kaldı · ${NAMES[main.key]}`), el('b', { title: 'Yenilenmeye kalan süre' }, resetsAt ? shortLeft(resetsAt - Date.now()) : '')),
+    el('div', { className: 'giant' }, `%${left}`),
+    el('div', { className: 'row' }, el('b', {}, BALANCE[main.key]), el('b', { title: 'Yenilenmeye kalan süre' }, resetsAt ? shortLeft(resetsAt - Date.now()) : '')),
   ];
   const sentence = forecast(result);
   if (sentence) nodes.push(sentence);
@@ -98,17 +99,12 @@ function modelBlock(u) {
   const percent = (n) => (n > 0 && n < 0.1 ? '<%0,1' : `%${nf(n < 10 ? 1 : 0).format(n)}`);
   const name = (id) => id.replace(/^claude-/, '').replace(/-\d{8}$/, '').replace(/^([a-z]+)-(\d+)-(\d+)$/, (_, f, a, b) => `${f[0].toUpperCase()}${f.slice(1)} ${a}.${b}`);
 
-  const stack = el('div', { className: 'stack' }, ...list.map((m, i) => {
-    const part = el('i', { className: `m${i}` });
-    part.style.width = `${share(m)}%`;
-    return part;
-  }));
-  const table = el('table', {}, ...list.map((m, i) =>
-    el('tr', {},
-      el('td', {}, el('i', { className: `dot m${i}` }), name(m.model)),
-      el('td', {}, percent(share(m))),
-      el('td', {}, tokens(m.total)))));
-  return [stack, table];
+  // Satırın arkası modelin payı kadar dolar (en az 3 piksel: küçük pay da görünsün).
+  return list.map((m, i) => {
+    const fill = el('i', { className: `m${i}` });
+    fill.style.width = `max(3px, ${share(m)}%)`;
+    return el('div', { className: 'share' }, fill, el('span', {}, name(m.model)), el('b', {}, `${percent(share(m))} · ${tokens(m.total)}`));
+  });
 }
 
 function chartBlock(days) {

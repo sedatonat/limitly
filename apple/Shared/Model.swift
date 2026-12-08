@@ -39,20 +39,43 @@ struct Snapshot: Codable {
             measuredAt: now - 120, todayTokens: 1_200_000_000, isSample: true)
     }
 
-    /// Mac'te LimitJar uygulamasının yazdığı özet okunur.
+    /// Mac'te LimitJar uygulamasının yazdığı özet okunur (en yenisi).
     /// iPhone ve iPad'de henüz veri bağlantısı yok: açıkça "ÖRNEK" gösterilir.
     static func load() -> Snapshot {
         #if os(macOS)
-        // Korumalı alanda NSHomeDirectory() kendi kutusunu verir; gerçek ev klasörü gerekir.
-        guard let entry = getpwuid(getuid()), let home = entry.pointee.pw_dir else { return .empty }
-        let url = URL(fileURLWithPath: String(cString: home)).appendingPathComponent(".claude/limitjar/snapshot.json")
-        guard let data = try? Data(contentsOf: url), let value = try? JSONDecoder().decode(Snapshot.self, from: data) else {
-            return .empty
+        let found = SharedPlace.snapshotFiles.compactMap { url -> (Date, Snapshot)? in
+            guard let data = try? Data(contentsOf: url), let value = try? JSONDecoder().decode(Snapshot.self, from: data) else { return nil }
+            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            return (date, value)
         }
-        return value
+        return found.max { $0.0 < $1.0 }?.1 ?? .empty
         #else
         return .sample
         #endif
+    }
+}
+
+/// Uygulama ile widget'ın paylaştığı özet dosyası.
+/// App Store sürümünde ortak alan (App Group) kullanılır; o kayıtlı değilken
+/// ~/.claude/limitjar klasörü (widget'ın geçici okuma izniyle).
+enum SharedPlace {
+    static let group = "group.com.sedatonat.limitjar"
+
+    /// Korumalı alanda NSHomeDirectory() kendi kutusunu verir; gerçek ev klasörü gerekir.
+    static var realHome: URL {
+        guard let entry = getpwuid(getuid()), let home = entry.pointee.pw_dir else { return URL(fileURLWithPath: NSHomeDirectory()) }
+        return URL(fileURLWithPath: String(cString: home))
+    }
+
+    static var claudeFolder: URL { realHome.appendingPathComponent(".claude", isDirectory: true) }
+
+    static var snapshotFiles: [URL] {
+        var urls: [URL] = []
+        if let box = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+            urls.append(box.appendingPathComponent("snapshot.json"))
+        }
+        urls.append(claudeFolder.appendingPathComponent("limitjar/snapshot.json"))
+        return urls
     }
 }
 

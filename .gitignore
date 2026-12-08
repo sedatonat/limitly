@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .DS_Store
-widget/LimitJarWidget.xcodeproj/
-widget/Generated/
-widget/build/
+apple/LimitJarWidget.xcodeproj/
+apple/Generated/
+apple/build/
+apple/LimitJar.xcodeproj/
