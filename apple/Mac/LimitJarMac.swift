@@ -199,15 +199,13 @@ enum RingIcon {
         return image
     }
 
-    /// Logodaki kapaklı halka (16×16). Dolu kısım kalan limit kadar.
+    /// Logodaki halka (16×16). Dolu kısım kalan limit kadar.
     private static func draw(remaining: Int?, at origin: NSPoint, color: NSColor) {
-        color.setFill()
-        NSBezierPath(roundedRect: NSRect(x: origin.x + 4.5, y: origin.y + 0.5, width: 7, height: 1.5), xRadius: 0.5, yRadius: 0.5).fill()
-        let center = NSPoint(x: origin.x + 8, y: origin.y + 9.25)
+        let center = NSPoint(x: origin.x + 8, y: origin.y + 8)
         let ring = { (from: CGFloat, to: CGFloat) -> NSBezierPath in
             // Saat 12'den başlayıp saat yönünde (çevrilmiş koordinatta açılar ters).
             let path = NSBezierPath()
-            path.appendArc(withCenter: center, radius: 5.25, startAngle: -90 + from * 360, endAngle: -90 + to * 360, clockwise: false)
+            path.appendArc(withCenter: center, radius: 6, startAngle: -90 + from * 360, endAngle: -90 + to * 360, clockwise: false)
             path.lineWidth = 2.5
             return path
         }
