@@ -34,7 +34,7 @@ final class Store: ObservableObject {
     @Published private(set) var notificationsDenied = false
     /// Panel zemini buzlu cam mı, düz mü.
     @Published var glass: Bool { didSet { defaults.set(glass, forKey: "glass"); Ink.glass = glass } }
-    /// Arka plan güncelleme aralığı, dakika (0 = kapalı). Betik bunu limitjar klasöründen okur.
+    /// Arka plan güncelleme aralığı, dakika (15, 30 ya da 60). Betik bunu limitjar klasöründen okur.
     @Published var refreshMinutes: Int { didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes"); writeRefreshInterval() } }
     /// Kurulu arka plan betiği eski: aralık ayarını okumuyor.
     @Published private(set) var refreshOutdated = false
@@ -69,7 +69,8 @@ final class Store: ObservableObject {
         showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
         loginWarningHidden = defaults.bool(forKey: "loginWarningHidden")
         refreshWarningHidden = defaults.bool(forKey: "refreshWarningHidden")
-        refreshMinutes = defaults.object(forKey: "refreshMinutes") as? Int ?? 30
+        let minutes = defaults.integer(forKey: "refreshMinutes")
+        refreshMinutes = [15, 30, 60].contains(minutes) ? minutes : 30
         let glass = defaults.object(forKey: "glass") as? Bool ?? true
         self.glass = glass
         Ink.glass = glass

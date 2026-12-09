@@ -81,9 +81,8 @@ struct PanelView: View {
                     selection: $store.tab, wide: true)
             if !store.startsAtLogin && !store.loginWarningHidden && !still { loginNote }
             if store.tab == .claude && store.limits.main != nil {
-                // Güncelleme bilerek kapatıldıysa uyarı kartı yok (üst bardaki "~" yine eskiliği gösterir).
-                if let hours = store.limitAgeHours { if store.refreshMinutes != 0 { staleCard(hours: hours) } }
-                else if store.refreshMinutes != 0 && !store.refreshInstalled && !store.refreshWarningHidden { staleCard(hours: nil) }
+                if let hours = store.limitAgeHours { staleCard(hours: hours) }
+                else if !store.refreshInstalled && !store.refreshWarningHidden { staleCard(hours: nil) }
             }
             if store.tab == .codex, let hours = store.codexAgeHours { codexStaleCard(hours: hours) }
             if store.tab == .claude && store.fableChats > 0 { fableNote }
@@ -339,19 +338,27 @@ struct PanelView: View {
     /// Sistem Ayarları gibi gruplu listeler.
     private var settings: some View {
         VStack(spacing: 10) {
-            list { switchRows }
-            list { intervalRow }
+            list(L("Genel", "General")) { generalRows }
+            list(L("Bildirimler", "Notifications")) { notificationRows }
+            list(L("Güncelleme sıklığı", "Refresh interval")) { intervalRow }
             if store.notify.on && store.notificationsDenied {
                 list {
                     actionRow(L("Bildirim izni kapalı: Sistem Ayarları'nı aç", "Notifications are off: open System Settings"), color: Ink.warn) { store.openNotificationSettings() }
                 }
             }
-            list { actionRows }
+            list(L("Klasörler ve uygulama", "Folders and app")) { actionRows }
         }
     }
 
-    private func list<V: View>(@ViewBuilder _ rows: () -> V) -> some View {
-        VStack(alignment: .leading, spacing: 0) { rows() }
+    private func list<V: View>(_ title: String? = nil, @ViewBuilder _ rows: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let title {
+                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
+                    .padding(.top, 9).padding(.bottom, 1)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            rows()
+        }
             .padding(.horizontal, 12)
             .background(Ink.card, in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Ink.track, lineWidth: 1))
@@ -375,7 +382,7 @@ struct PanelView: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder private var switchRows: some View {
+    @ViewBuilder private var generalRows: some View {
         switchRow(L("Kullanılanı göster", "Show used"), $store.showUsed)
             .help(L("Kapalıysa kalan limit gösterilir", "When off, the limit left is shown"))
         Divider()
@@ -383,8 +390,10 @@ struct PanelView: View {
             .help(L("Panel zemini macOS menüleri gibi buzlu cam olur. Sistem Ayarları'nda \"Saydamlığı azalt\" açıksa düz görünür.", "The panel background becomes frosted glass like macOS menus. With Reduce Transparency on, it stays solid."))
         Divider()
         switchRow(L("Açılışta başlat", "Open at login"), Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
-        Divider()
-        switchRow(L("Bildirimler", "Notifications"), $store.notify.on)
+    }
+
+    @ViewBuilder private var notificationRows: some View {
+        switchRow(L("Bildirim gönder", "Send notifications"), $store.notify.on)
         if store.notify.on {
             Divider()
             switchRow(L("%65 dolunca", "At 65% used"), $store.notify.at65)
@@ -400,15 +409,11 @@ struct PanelView: View {
     /// Claude'dan yeni rakamın ne sıklıkla isteneceği.
     @ViewBuilder private var intervalRow: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Güncelleme sıklığı", "Refresh interval"))
             Segment(options: [(15, L("15 dk", "15 min"), L("15 dakikada bir", "Every 15 minutes")),
                               (30, L("30 dk", "30 min"), L("30 dakikada bir", "Every 30 minutes")),
-                              (60, L("1 saat", "1 hour"), L("Saatte bir", "Every hour")),
-                              (0, L("Kapalı", "Off"), L("Arka planda güncelleme yapma", "No background refresh"))],
+                              (60, L("1 saat", "1 hour"), L("Saatte bir", "Every hour"))],
                     selection: $store.refreshMinutes, wide: true)
-            Text(store.refreshMinutes == 0
-                 ? L("Token harcanmaz. Rakam yalnız Terminal'de Claude Code kullanınca değişir.", "Uses no tokens. The number only changes when you use Claude Code in Terminal.")
-                 : L("Her güncelleme limitinden çok az token harcar.", "Each refresh uses a very small amount of your limit."))
+            Text(L("Her güncelleme limitinden çok az token harcar.", "Each refresh uses a very small amount of your limit."))
                 .font(.system(size: 11)).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 8)
