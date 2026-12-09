@@ -88,11 +88,12 @@ enum PanelRender {
                 let out = claude.appendingPathComponent("limitjar/render/\(Lang.turkish ? "tr" : "en")", isDirectory: true)
                 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
                 // Mağaza görsellerinde hep Claude sekmesi; kullanıcının seçtiği sekme sonra geri konur.
-                let savedTab = store.tab
+                let savedTab = store.tab, savedTheme = store.theme
                 store.tab = .claude
+                store.theme = .system  // görsellerde tema düğmesi hep "Oto"
                 // Mağaza görselleri düz zeminle; cam önizlemesi ayrıca (saydam PNG) çizilir.
                 Ink.glass = false
-                defer { store.tab = savedTab; Ink.glass = store.glass }
+                defer { store.tab = savedTab; store.theme = savedTheme; Ink.glass = store.glass }
                 for (name, appearance, settings, fable) in [("magaza-gece", NSAppearance.Name.darkAqua, false, false),
                                                            ("magaza-gunduz", .aqua, false, false),
                                                            ("magaza-fable", .darkAqua, false, true),

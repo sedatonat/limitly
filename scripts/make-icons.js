@@ -52,6 +52,21 @@ app.whenReady().then(async () => {
 
   write(path.join(root, 'docs/logo.svg'), square);
 
+  // Mac (macOS 26 ve sonrası): Icon Composer simgesi. Tam kare PNG verilince macOS
+  // işareti gri bir çerçevenin içine küçültüyor; burada zemin ve işaret ayrı verilir.
+  const composer = path.join(root, 'apple/Mac/AppIcon.icon');
+  write(path.join(composer, 'Assets/mark.svg'), svg(mark));
+  write(path.join(composer, 'icon.json'), JSON.stringify({
+    fill: { solid: 'srgb:1.00000,1.00000,1.00000,1.00000' },
+    groups: [{
+      layers: [{ 'image-name': 'mark.svg', name: 'mark', glass: false }],
+      shadow: { kind: 'none', opacity: 0.5 },
+      specular: false,
+      translucency: { enabled: false, value: 0.5 },
+    }],
+    'supported-platforms': { squares: ['macOS'] },
+  }, null, 2));
+
   const set = path.join(root, 'apple/App/Assets.xcassets/AppIcon.appiconset');
   fs.mkdirSync(set, { recursive: true });
   const images = [{ idiom: 'universal', platform: 'ios', size: '1024x1024', filename: 'ios.png' }];

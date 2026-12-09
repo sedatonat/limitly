@@ -340,7 +340,7 @@ struct PanelView: View {
         VStack(spacing: 10) {
             list(L("Genel", "General")) { generalRows }
             list(L("Bildirimler", "Notifications")) { notificationRows }
-            list(L("Güncelleme sıklığı", "Refresh interval")) { intervalRow }
+            list(L("Güncelleme sıklığı", "Refresh interval"), badge: nextRefresh) { intervalRow }
             if store.notify.on && store.notificationsDenied {
                 list {
                     actionRow(L("Bildirim izni kapalı: Sistem Ayarları'nı aç", "Notifications are off: open System Settings"), color: Ink.warn) { store.openNotificationSettings() }
@@ -350,12 +350,34 @@ struct PanelView: View {
         }
     }
 
-    private func list<V: View>(_ title: String? = nil, @ViewBuilder _ rows: () -> V) -> some View {
+    /// Sonraki arka plan güncellemesine kalan süre (yaklaşık: son rakamın saati + seçilen aralık).
+    /// Betik kurulu değilse, eskiyse ya da süre çok geçtiyse gösterilmez.
+    private var nextRefresh: String? {
+        guard store.refreshInstalled, !store.refreshOutdated, let at = store.limits.at else { return nil }
+        let left = at.addingTimeInterval(Double(store.refreshMinutes) * 60).timeIntervalSince(store.now) / 60
+        if left < -15 { return nil }
+        if left <= 0 { return L("birazdan", "shortly") }
+        let minutes = Int(left.rounded(.up))
+        return L("\(minutes) dk sonra", "in \(minutes) min")
+    }
+
+    private func list<V: View>(_ title: String? = nil, badge: String? = nil, @ViewBuilder _ rows: () -> V) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
-                Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
-                    .padding(.top, 9).padding(.bottom, 1)
-                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.soft)
+                        .accessibilityAddTraits(.isHeader)
+                    if let badge {
+                        Spacer()
+                        Label(badge, systemImage: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.accent)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Ink.accent.opacity(0.18), in: Capsule())
+                            .help(L("Sonraki güncelleme (yaklaşık)", "Next refresh (approximate)"))
+                            .accessibilityLabel(L("Sonraki güncelleme: ", "Next refresh: ") + badge)
+                    }
+                }
+                .padding(.top, 9).padding(.bottom, 1)
             }
             rows()
         }

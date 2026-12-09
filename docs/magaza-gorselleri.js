@@ -10,7 +10,7 @@ const path = require('path');
 
 const T = {
   tr: {
-    claude: 'Claude %58', codex: 'Codex %29', clock: 'Sal 8 Ara 08:00', tag: 'Claude ve Codex limit takibi',
+    claude: 'Claude %61', codex: 'Codex %29', clock: 'Çar 9 Ara 08:00', tag: 'Claude ve Codex limit takibi',
     s1: ['Claude ve Codex<br>limitin üst barda.', 'Haftalık ve 5 saatlik kullanım, geçen süre ve bu hızla limitin yetip yetmeyeceği — Claude ve Codex için, tek bakışta.'],
     s2: ['Limit dolarken<br>renk değiştirir.', 'Claude ya da Codex limiti dolmaya yaklaşınca o taraf sarıya, sonra kırmızıya döner. Gözünün ucuyla bile fark edersin.'],
     states: ['Normal', 'Claude limiti azaldı', 'Codex limiti bitmek üzere'],
@@ -18,7 +18,7 @@ const T = {
     s4: ['Hangi model<br>ne kadar harcadı?', 'Bugün, bu hafta, bu ay: token kullanımı modellere göre ve son 7 günün grafiği. Açık ve koyu görünüm.'],
   },
   en: {
-    claude: 'Claude 58%', codex: 'Codex 29%', clock: 'Tue Dec 8 8:00 AM', tag: 'AI Limit Tracker',
+    claude: 'Claude 61%', codex: 'Codex 29%', clock: 'Wed Dec 9 8:00 AM', tag: 'AI Limit Tracker',
     s1: ['Claude and Codex<br>limits in your<br>menu bar.', 'Weekly and 5-hour usage, time elapsed, and whether your limit will last at this pace — for Claude and Codex, at a glance.'],
     s2: ['Changes color<br>as limits run low.', 'When your Claude or Codex limit is nearly used up, that side turns yellow, then red. You notice it out of the corner of your eye.'],
     states: ['Normal', 'Claude limit running low', 'Codex limit almost out'],
@@ -28,7 +28,7 @@ const T = {
 };
 
 let SRC, OUT, claude, codex, clock, tag;
-const ICON = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'uygulama-ekrani/simge-yeni.png')).toString('base64');
+const ICON = 'data:image/svg+xml;base64,' + fs.readFileSync(path.join(__dirname, 'logo.svg')).toString('base64');
 const img = (n) => 'data:image/png;base64,' + fs.readFileSync(path.join(SRC, n)).toString('base64');
 
 // Üst bar şeridi (3 kat büyütülmüş). parts: [{img, tint}] veya metin.
