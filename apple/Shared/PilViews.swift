@@ -112,8 +112,11 @@ struct SmallPil: View {
         if snapshot.rows.isEmpty {
             NoData()
         } else {
+            // Küçük widget'a en çok iki satır sığar: Claude ve Codex varsa her birinin en sıkışığı.
+            let rows = snapshot.rows.count <= 2 ? snapshot.rows
+                : [false, true].compactMap { codex in snapshot.rows.filter { $0.isCodex == codex && !$0.expired(at: now) }.min { $0.remaining < $1.remaining } }
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(snapshot.rows) { row in
+                ForEach(rows) { row in
                     VStack(spacing: 5) {
                         HStack {
                             Text(row.shortTitle).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
@@ -121,7 +124,7 @@ struct SmallPil: View {
                             Text(percent(row, now, snapshot.used)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
                         }
                         PilBar(row: row, now: now, used: snapshot.used)
-                        if snapshot.rows.count == 1, let reset = row.reset {
+                        if rows.count == 1, let reset = row.reset {
                             Text(row.expired(at: now) ? L("yenilendi, veri bekleniyor", "reset, waiting for data") : L("\(Format.when(reset, now: now)) yenilenir", "resets \(Format.when(reset, now: now))"))
                                 .font(.system(size: 12)).foregroundStyle(Palette.soft)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
@@ -129,7 +132,7 @@ struct SmallPil: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let today = snapshot.todayTokens, snapshot.rows.count == 1 {
+                if let today = snapshot.todayTokens, rows.count == 1 {
                     Text(L("Bugün ", "Today ") + Format.tokens(today)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
                 }
                 Text(measured(snapshot, now)).font(.system(size: 11)).foregroundStyle(Palette.soft)

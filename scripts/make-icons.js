@@ -1,6 +1,6 @@
 'use strict';
 
-// Logodan ("Gösterge Halkası") tüm uygulama simgelerini üretir. Mac'te:
+// Logodan ("Halka + L") tüm uygulama simgelerini üretir. Mac'te:
 //   npx electron scripts/make-icons.js
 const { app, BrowserWindow, nativeImage } = require('electron');
 const { execFileSync } = require('child_process');
@@ -8,21 +8,23 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-// Karar: beyaz zemin üzerine siyah işaret.
+// Karar: beyaz zemin üzerine siyah işaret; işaret simgenin %88'ini kaplar.
 const PAPER = '#FFFFFF';
 const INK = '#000000';
+const FILL = 0.88;
 
-const mark = `
-  <circle cx="512" cy="566" r="256" fill="none" stroke="${INK}" stroke-opacity=".14" stroke-width="104"/>
-  <circle cx="512" cy="566" r="256" fill="none" stroke="${INK}" stroke-width="104" stroke-linecap="round"
-          pathLength="100" stroke-dasharray="64 100" transform="rotate(-90 512 566)"/>
-  <rect x="320" y="150" width="384" height="84" rx="30" fill="${INK}"/>`;
+// Açı 0 = tepe, saat yönünde: 270 derecelik yay ve içinde L.
+const pt = (r, a) => [512 + r * Math.sin(a * Math.PI / 180), 512 - r * Math.cos(a * Math.PI / 180)];
+const [x0, y0] = pt(330, 0), [x1, y1] = pt(330, 270);
+const RING = 96, L = 84;
+const scale = (FILL * 1024) / (660 + RING);
+const mark = `<g transform="translate(512 512) scale(${scale}) translate(-512 -512)" fill="none" stroke="${INK}" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M${x0} ${y0} A330 330 0 1 1 ${x1} ${y1}" stroke-width="${RING}"/>
+  <path d="M452 380 V640 H600" stroke-width="${L}"/></g>`;
 
 const svg = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">${inner}</svg>`;
-// iPhone/iPad: tam kare (köşeyi sistem yuvarlar). Mac/Windows: kenar boşluklu yuvarlak kare.
+// Tam kare: köşeleri sistem yuvarlar (iPhone, iPad ve macOS 26).
 const square = svg(`<rect width="1024" height="1024" fill="${PAPER}"/>${mark}`);
-const rounded = svg(`<rect x="100" y="100" width="824" height="824" rx="185" fill="${PAPER}" stroke="${INK}" stroke-opacity=".12" stroke-width="4"/>
-  <g transform="translate(100 100) scale(.8046875)">${mark}</g>`);
 
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: false });
@@ -48,26 +50,27 @@ app.whenReady().then(async () => {
     fs.writeFileSync(file, data);
   };
 
-  const mac = await draw(rounded);
-  write(path.join(root, 'docs/logo.svg'), rounded);
-  write(path.join(root, 'build/icon.png'), mac.toPNG());
+  write(path.join(root, 'docs/logo.svg'), square);
 
   const set = path.join(root, 'apple/App/Assets.xcassets/AppIcon.appiconset');
+  fs.mkdirSync(set, { recursive: true });
   const images = [{ idiom: 'universal', platform: 'ios', size: '1024x1024', filename: 'ios.png' }];
 
   // App Store saydamlık kanalı istemez: JPEG üzerinden geçirilince kanal kalkar.
-  const ios = path.join(set, 'ios.png');
-  const temp = path.join(app.getPath('temp'), 'limitjar-ios.jpg');
-  write(temp, (await draw(square)).toJPEG(100));
-  fs.mkdirSync(set, { recursive: true });
-  execFileSync('sips', ['-s', 'format', 'png', temp, '--out', ios], { stdio: 'ignore' });
-  fs.unlinkSync(temp);
+  const icon = await draw(square);
+  const opaque = (image, file) => {
+    const temp = path.join(app.getPath('temp'), 'limitly-icon.jpg');
+    write(temp, image.toJPEG(100));
+    execFileSync('sips', ['-s', 'format', 'png', temp, '--out', file], { stdio: 'ignore' });
+    fs.unlinkSync(temp);
+  };
+  opaque(icon, path.join(set, 'ios.png'));
 
   for (const size of [16, 32, 128, 256, 512]) {
     for (const scale of [1, 2]) {
       const filename = `mac-${size}@${scale}x.png`;
       const pixels = size * scale;
-      write(path.join(set, filename), mac.resize({ width: pixels, height: pixels, quality: 'best' }).toPNG());
+      opaque(icon.resize({ width: pixels, height: pixels, quality: 'best' }), path.join(set, filename));
       images.push({ idiom: 'mac', size: `${size}x${size}`, scale: `${scale}x`, filename });
     }
   }

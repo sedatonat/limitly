@@ -22,8 +22,11 @@ struct Limits: Equatable {
     var at: Date?          // verinin yazıldığı an
     var calledAt: Date?    // Claude Code betiği en son ne zaman çalıştırdı
 
-    /// 5 saatlik pencere yoksa haftalık.
-    var main: LimitWindow? { windows.first { $0.key == "five_hour" } ?? windows.first { $0.key == "seven_day" } }
+    /// En sıkışık pencere: en çok dolmuş olan (eşitse 5 saatlik). Haftalık %95 iken 5 saatlik %20
+    /// diye üst bar sakin görünmesin.
+    var main: LimitWindow? {
+        windows.min { a, b in a.percent != b.percent ? a.percent > b.percent : a.key == "five_hour" && b.key != "five_hour" }
+    }
 
     static func parse(_ data: Data, now: Date = Date()) -> [LimitWindow] {
         guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }

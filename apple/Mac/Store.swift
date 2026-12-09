@@ -1,6 +1,7 @@
 import AppKit
 import ServiceManagement
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 /// Uygulamanın tüm durumu: klasör izni, tarama, limitler, ayarlar.
@@ -19,12 +20,20 @@ final class Store: ObservableObject {
     @Published var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: "theme"); applyTheme() } }
     @Published private(set) var startsAtLogin = SMAppService.mainApp.status == .enabled
     /// İlk açılış kurulumu bitti mi? Bitmediyse panel karşılama ekranını gösterir.
-    @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded") } }
+    @Published var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "onboarded"); if onboarded { askNotificationPermission() } } }
     /// Panelde hangi araç gösteriliyor.
     @Published var tab: Provider { didSet { defaults.set(tab.rawValue, forKey: "tab") } }
     /// Yüzde kullanılan limit mi (Claude'un kendi sayfasındaki gibi), kalan limit mi gösterilsin.
     /// "Açılışta başlamıyor" uyarısını kullanıcı kapattı mı?
     @Published var loginWarningHidden: Bool { didSet { defaults.set(loginWarningHidden, forKey: "loginWarningHidden") } }
+    /// "Arka plan güncellemesi kapalı" uyarısını kullanıcı kapattı mı?
+    @Published var refreshWarningHidden: Bool { didSet { defaults.set(refreshWarningHidden, forKey: "refreshWarningHidden") } }
+    /// Bildirim ayarları (Ayarlar'daki anahtarlar).
+    @Published var notify: NotifySettings { didSet { saveNotify(); if notify.on && !oldValue.on { askNotificationPermission() } } }
+    /// macOS bildirim izni kapalıysa panel uyarır.
+    @Published private(set) var notificationsDenied = false
+    /// Panel zemini buzlu cam mı, düz mü.
+    @Published var glass: Bool { didSet { defaults.set(glass, forKey: "glass"); Ink.glass = glass } }
     @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed"); writeSnapshot() } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
     @Published private(set) var codexFolder: URL?
@@ -41,6 +50,7 @@ final class Store: ObservableObject {
     private var lastCodexSave = Date.distantPast
     private var lastSnapshot = Data()
     private var timer: Timer?
+    private var notifyState: NotifyState
 
     static let scanEvery: TimeInterval = 30
     /// Yeni kullanıcının göreceği ekranları denemek için açılış seçenekleri.
@@ -52,6 +62,15 @@ final class Store: ObservableObject {
         tab = Provider(rawValue: defaults.string(forKey: "tab") ?? "") ?? .claude
         showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
         loginWarningHidden = defaults.bool(forKey: "loginWarningHidden")
+        refreshWarningHidden = defaults.bool(forKey: "refreshWarningHidden")
+        let glass = defaults.object(forKey: "glass") as? Bool ?? true
+        self.glass = glass
+        Ink.glass = glass
+        let n = defaults.dictionary(forKey: "notify") as? [String: Bool] ?? [:]
+        notify = NotifySettings(on: n["on"] ?? true, at65: n["at65"] ?? true, at85: n["at85"] ?? true,
+                                pace: n["pace"] ?? true, reset: n["reset"] ?? false)
+        notifyState = (defaults.data(forKey: "notifyState")).flatMap { try? JSONDecoder().decode(NotifyState.self, from: $0) } ?? NotifyState()
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
         // Önceki sürümden klasör seçmiş kullanıcı kurulumu görmüş sayılır.
         onboarded = !Store.fresh && (UserDefaults.standard.bool(forKey: "onboarded") || UserDefaults.standard.data(forKey: "folder") != nil)
         // Açılışta NSApp henüz hazır değil: görünüm bir sonraki turda uygulanır.
@@ -62,6 +81,7 @@ final class Store: ObservableObject {
             if let url = restoreFolder(key: "codexFolder") { useCodex(url) }
         }
         refresh()
+        if onboarded { askNotificationPermission() }
         timer = Timer.scheduledTimer(withTimeInterval: Store.scanEvery, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
@@ -152,6 +172,7 @@ final class Store: ObservableObject {
         startsAtLogin = SMAppService.mainApp.status == .enabled
         // -no-limits: Claude limit kurulumu yapılmamış gibi göster.
         if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
+        checkNotifications()
         scan()
         scanCodex()
         writeSnapshot()
@@ -171,6 +192,7 @@ final class Store: ObservableObject {
                 self.codexScanning = false
                 self.codexSummary = summary
                 self.codexLimits = Limits(codex: rate)
+                self.checkNotifications()
                 self.updatedAt = Date()
                 if shouldSave { self.lastCodexSave = Date() }
                 self.writeSnapshot()
@@ -243,6 +265,51 @@ final class Store: ObservableObject {
         }
     }
 
+    // MARK: Bildirimler
+
+    /// Limit %65/%85'e gelince, bu hızla yetmeyecekse ve (istenirse) yenilenince haber verir.
+    private func checkNotifications() {
+        guard onboarded, !Store.fresh, !CommandLine.arguments.contains("-render-panel") else { return }
+        var events = Notify.check(limits.windows, at: limits.at, now: now, settings: notify, state: &notifyState)
+        events += Notify.check(codexLimits.windows, at: codexLimits.at, now: now, settings: notify, state: &notifyState)
+        if let data = try? JSONEncoder().encode(notifyState) { defaults.set(data, forKey: "notifyState") }
+        guard !events.isEmpty else { return }
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            let allowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+            Task { @MainActor in self.notificationsDenied = settings.authorizationStatus == .denied }
+            guard allowed else { return }
+            for event in events {
+                let content = UNMutableNotificationContent()
+                content.title = event.title
+                content.body = event.body
+                content.sound = .default
+                center.add(UNNotificationRequest(identifier: event.id, content: content, trigger: nil))
+            }
+        }
+    }
+
+    /// İzni ilk açılışta, kurulum bitince ve bildirim anahtarı açılınca ister.
+    func askNotificationPermission() {
+        // Görsel çizerken izin penceresi açılmasın.
+        guard notify.on, !CommandLine.arguments.contains("-render-panel") else { return }
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                Task { @MainActor in self.notificationsDenied = settings.authorizationStatus == .denied }
+            }
+        }
+    }
+
+    /// Sistem Ayarları > Bildirimler > Limitly.
+    func openNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notification-Settings-Extension?id=\(id)") { NSWorkspace.shared.open(url) }
+    }
+
+    private func saveNotify() {
+        defaults.set(["on": notify.on, "at65": notify.at65, "at85": notify.at85, "pace": notify.pace, "reset": notify.reset], forKey: "notify")
+    }
+
     func setStartsAtLogin(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
@@ -278,18 +345,44 @@ final class Store: ObservableObject {
     var tabLimits: Limits { tab == .codex ? codexLimits : limits }
     var tabSummary: Summary? { tab == .codex ? codexSummary : summary }
 
-    /// Üst barda Claude bakiyesi: "Claude %52" (limit verisi varsa).
-    var claudeText: String? { remaining.map { "Claude \(pct(shown($0)))" } }
+    /// Üst barda Claude bakiyesi: "Claude %52"; limit eskiyse "Claude ~%52".
+    var claudeText: String? { remaining.map { "Claude " + (limitStale ? "~" : "") + pct(shown($0)) } }
+
+    /// Arka plan güncellemesi kurulu mu? (refresh.sh seçili .claude klasöründe duruyor mu)
+    var refreshInstalled: Bool {
+        guard let folder else { return false }
+        return FileManager.default.fileExists(atPath: folder.appendingPathComponent("limitjar/refresh.sh").path)
+    }
+
+    /// Limit 1 saatten eskiyse kaç saatlik olduğu; güncelse nil.
+    private func ageHours(_ limits: Limits) -> Int? {
+        guard limits.main != nil, let at = limits.at else { return nil }
+        let hours = now.timeIntervalSince(at) / 3600
+        return hours >= 1 ? Int(hours) : nil
+    }
+    var limitAgeHours: Int? { ageHours(limits) }
+    /// Codex limiti yalnız Codex'te bir yanıt gelince yazılır.
+    var codexAgeHours: Int? { ageHours(codexLimits) }
+    var limitStale: Bool { limitAgeHours != nil }
 
     /// Codex limiti (Codex klasörü seçildiyse ve güncel limit bilgisi varsa).
     var codexRemaining: Int? { codexLimits.main?.remaining }
 
     /// Üst barda Codex bakiyesi: "Codex %79". Güncel limit yoksa üst barda hiç görünmez.
-    var codexText: String? { codexRemaining.map { "Codex \(pct(shown($0)))" } }
+    var codexText: String? { codexRemaining.map { "Codex " + (codexAgeHours != nil ? "~" : "") + pct(shown($0)) } }
 
     /// Bugün Claude ve Codex'te harcanan toplam token (widget için).
     var todayTokens: Int? {
         let parts = [summary, codexSummary].compactMap { $0?.periods["today"]?.usage.total }
         return parts.isEmpty ? nil : parts.reduce(0, +)
+    }
+}
+
+/// Limitly menü çubuğunda açıkken de bildirim afişi görünsün.
+final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationPresenter()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
     }
 }

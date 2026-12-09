@@ -15,11 +15,19 @@ if [ "$limits" != "$(cat "$dir/statusline-last.json" 2>/dev/null)" ]; then
   printf '%s' "$limits" > "$dir/limits.tmp.$$" && mv "$dir/limits.tmp.$$" "$dir/limits.json"
 fi
 
+# Kurulumdan önce kullanıcının kendi durum satırı varsa önce o yazılır, limit sonuna eklenir.
+if [ -s "$dir/previous-statusline" ]; then
+  own=$(printf '%s' "$input" | /bin/sh -c "$(cat "$dir/previous-statusline")" 2>/dev/null)
+  [ -n "$own" ] && printf '%s  ' "$own"
+fi
+
+# Dil kurulum komutu üretilirken yazılır (tr | en).
+lang=tr
 pick() {
-  value=$(printf '%s' "$limits" | /usr/bin/plutil -extract "$1.used_percentage" raw -o - - 2>/dev/null) &&
-    printf '%s %%%.0f  ' "$2" "$value"
+  value=$(printf '%s' "$limits" | /usr/bin/plutil -extract "$1.used_percentage" raw -o - - 2>/dev/null) || return 0
+  if [ "$lang" = tr ]; then printf '%s %%%.0f  ' "$2" "$value"; else printf '%s %.0f%%  ' "$3" "$value"; fi
 }
 LC_ALL=C
-pick five_hour '5 saat'
-pick seven_day 'hafta'
+pick five_hour '5 saat' '5h'
+pick seven_day 'hafta' 'week'
 exit 0

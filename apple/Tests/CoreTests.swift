@@ -253,4 +253,54 @@ final class CoreTests: XCTestCase {
             m.models.map { "\($0.model) \($0.usage.total)" }.joined(separator: "\n") + "\nlimit \(String(describing: s.state.rate))\n"
         try text.write(toFile: "/tmp/limitjar-codex.txt", atomically: true, encoding: .utf8)
     }
+
+    func testMainIsTightestWindow() {
+        let reset = now.addingTimeInterval(3600).timeIntervalSince1970
+        let json = #"{"five_hour":{"used_percentage":20,"resets_at":\#(reset)},"seven_day":{"used_percentage":95,"resets_at":\#(reset + 86400)}}"#
+        let limits = Limits(windows: Limits.parse(Data(json.utf8), now: now))
+        XCTAssertEqual(limits.main?.key, "seven_day")            // haftalık %95, 5 saatlik %20: üst bar haftalığı gösterir
+        let even = #"{"five_hour":{"used_percentage":50,"resets_at":\#(reset)},"seven_day":{"used_percentage":50,"resets_at":\#(reset + 86400)}}"#
+        XCTAssertEqual(Limits(windows: Limits.parse(Data(even.utf8), now: now)).main?.key, "five_hour")
+    }
+
+    func testNotifyThresholdsOncePerPeriod() {
+        let reset = now.addingTimeInterval(3 * daySeconds)
+        var state = NotifyState()
+        let w = { (p: Double) in [LimitWindow(key: "seven_day", percent: p, resetsAt: reset)] }
+        let quiet = NotifySettings(pace: false)
+        XCTAssertTrue(Notify.check(w(40), at: now, now: now, settings: quiet, state: &state).isEmpty)
+        XCTAssertEqual(Notify.check(w(66), at: now, now: now, settings: quiet, state: &state).count, 1)   // %65
+        XCTAssertTrue(Notify.check(w(70), at: now, now: now, settings: quiet, state: &state).isEmpty)       // tekrar yok
+        let e = Notify.check(w(90), at: now, now: now, settings: quiet, state: &state)
+        XCTAssertEqual(e.map(\.id), ["level.Claude.seven_day.\(Int(reset.timeIntervalSince1970)).85"])
+        XCTAssertTrue(Notify.check(w(95), at: now, now: now, settings: quiet, state: &state).isEmpty)
+
+        // %40'tan %90'a birden: yalnız %85 uyarısı.
+        var jump = NotifyState()
+        XCTAssertEqual(Notify.check(w(90), at: now, now: now, settings: quiet, state: &jump).count, 1)
+        // Kapalıyken hiç uyarı yok ama durum yine kaydedilir (açınca eskiler gelmez).
+        var off = NotifyState()
+        XCTAssertTrue(Notify.check(w(90), at: now, now: now, settings: NotifySettings(on: false), state: &off).isEmpty)
+        XCTAssertEqual(off.levels.values.first, 85)
+    }
+
+    func testNotifyPaceAndReset() {
+        // Haftanın yarısında %80: bu hızla yetmez.
+        let reset = now.addingTimeInterval(3.5 * daySeconds)
+        var state = NotifyState()
+        let w = [LimitWindow(key: "seven_day", percent: 80, resetsAt: reset)]
+        let settings = NotifySettings(at65: false, at85: false, reset: true)
+        let first = Notify.check(w, at: now, now: now, settings: settings, state: &state)
+        XCTAssertEqual(first.count, 1)
+        XCTAssertTrue(first[0].id.hasPrefix("pace."))
+        XCTAssertTrue(Notify.check(w, at: now, now: now, settings: settings, state: &state).isEmpty)
+        // Eski veriyle hız uyarısı verilmez.
+        var stale = NotifyState()
+        XCTAssertTrue(Notify.check(w, at: now.addingTimeInterval(-2 * 3600), now: now, settings: settings, state: &stale).isEmpty)
+        // Yenilenme anı geçince bir kez "yenilendi"; Mac günlerce kapalı kaldıysa hiç.
+        let later = reset.addingTimeInterval(60)
+        XCTAssertEqual(Notify.check([], at: nil, now: later, settings: settings, state: &state).map { $0.id.hasPrefix("reset.") }, [true])
+        XCTAssertTrue(Notify.check([], at: nil, now: later, settings: settings, state: &state).isEmpty)
+        XCTAssertTrue(Notify.check([], at: nil, now: reset.addingTimeInterval(2 * daySeconds), settings: settings, state: &stale).isEmpty)
+    }
 }

@@ -6,8 +6,11 @@ enum Ink {
     static let bg = Palette.color(0xFFFFFF, 0x1B1D22)
     static let ink = Palette.color(0x17202A, 0xF2F4F8)
     static let soft = Palette.color(0x5D6875, 0xA5AEBB)
-    static let track = Palette.color(0xE3E8EF, 0x353A45)
-    static let card = Palette.color(0xF2F4F8, 0x262A32)
+    /// Cam görünümde panel zemini saydam (arkasını macOS'un buzlu camı gösterir); kartlar ve
+    /// çubuk zeminleri de yarı saydam olur. Store ayarı yazar.
+    static var glass = false
+    static var track: Color { glass ? Color.primary.opacity(0.14) : Palette.color(0xE3E8EF, 0x353A45) }
+    static var card: Color { glass ? Color.primary.opacity(0.08) : Palette.color(0xF2F4F8, 0x262A32) }
     static let accent = Palette.color(0x1F6FB2, 0x6CB4EE)
     static let past = Palette.color(0xA9C6E0, 0x3A5874)
     static let time = Palette.color(0x55606D, 0x8A94A3)
@@ -24,7 +27,8 @@ struct PanelView: View {
     @State private var period = "today"
     @State private var settingsOpen: Bool
     @State private var contentHeight: CGFloat = 600
-    @State private var copied = false
+    /// Son kopyalanan komut; düğme birkaç saniye "Kopyalandı" der.
+    @State private var copied: String?
     /// Resim olarak kaydederken kaydırma alanı olmadan çizilir.
     private let still: Bool
 
@@ -53,7 +57,7 @@ struct PanelView: View {
 
     private func styled<V: View>(_ view: V) -> some View {
         view
-            .background(Ink.bg)
+            .background(Ink.glass && store.glass ? Color.clear : Ink.bg)
             .foregroundStyle(Ink.ink)
             .font(.system(size: 13))
             .monospacedDigit()
@@ -70,6 +74,11 @@ struct PanelView: View {
                               (.codex, "Codex", L("ChatGPT aboneliği (Codex)", "ChatGPT subscription (Codex)"))],
                     selection: $store.tab, wide: true)
             if !store.startsAtLogin && !store.loginWarningHidden && !still { loginNote }
+            if store.tab == .claude && store.limits.main != nil {
+                if let hours = store.limitAgeHours { staleCard(hours: hours) }
+                else if !store.refreshInstalled && !store.refreshWarningHidden { staleCard(hours: nil) }
+            }
+            if store.tab == .codex, let hours = store.codexAgeHours { codexStaleCard(hours: hours) }
             if store.tab == .claude && store.fableChats > 0 { fableNote }
             if store.tab == .codex { codexLimitSection } else { limitSection }
             Divider().overlay(Ink.track).padding(.vertical, 2)
@@ -124,6 +133,60 @@ struct PanelView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// Codex limiti eski: Codex limitini yalnız kendi yanıtlarıyla yazar, düzeltecek komut yok.
+    private func codexStaleCard(hours: Int) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "clock.badge.exclamationmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.warn)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(hours < 48 ? L("Codex limiti \(hours) saattir güncellenmedi", "Codex limit not updated for \(hours) hours")
+                                : L("Codex limiti \(hours / 24) gündür güncellenmedi", "Codex limit not updated for \(hours / 24) days")).bold()
+                Text(L("Codex limitini yalnız her yanıtla birlikte kaydeder. Codex'te bir mesaj gönderince güncellenir.", "Codex records its limits only with each reply. Send a message in Codex to update it."))
+                    .foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Ink.warn, lineWidth: 1.5))
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Limit 1 saatten eski (hours) ya da arka plan güncellemesi kapalı (nil).
+    private func staleCard(hours: Int?) -> some View {
+        let age = hours.map { $0 < 48 ? L("\($0) saattir", "for \($0) hours") : L("\($0 / 24) gündür", "for \($0 / 24) days") }
+        return HStack(alignment: .top, spacing: 10) {
+            Image(systemName: hours == nil ? "arrow.triangle.2.circlepath" : "clock.badge.exclamationmark")
+                .font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.warn)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(age.map { L("Claude limiti \($0) güncellenmedi", "Claude limit not updated \($0)") }
+                     ?? L("Claude limiti kendiliğinden güncellenmiyor", "Your Claude limit isn't refreshing on its own")).bold()
+                Text(hours == nil
+                     ? L("Arka plan güncellemesi kapalı. Rakam yalnız Terminal'de Claude Code kullanınca değişir.", "Background refresh is off. The number only changes when you use Claude Code in Terminal.")
+                     : L("Gösterilen rakam eski olabilir. Arka plan güncellemesi çalışmıyor olabilir.", "The number shown may be out of date. Background refresh may not be running."))
+                    .foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+                Text(L("Düzeltmek için: aşağıdaki düğmeye bas, Terminal'i aç, yapıştır (⌘V) ve Enter'a bas.", "To fix it: click the button below, open Terminal, paste (⌘V) and press Return."))
+                    .foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Button(copied == Setup.command ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
+                                  : hours == nil ? L("Açma komutunu kopyala", "Copy Turn-On Command") : L("Onarma komutunu kopyala", "Copy Fix Command")) {
+                        copy(Setup.command)
+                    }
+                    .buttonStyle(Pill())
+                    if hours == nil {
+                        Button(L("Gösterme", "Dismiss")) { store.refreshWarningHidden = true }.buttonStyle(Pill())
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Ink.warn, lineWidth: 1.5))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
     // MARK: Limit
 
     @ViewBuilder private var limitSection: some View {
@@ -144,10 +207,8 @@ struct PanelView: View {
                 if store.limits.calledAt == nil {
                     Text(L("Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit birkaç saniye içinde gelir ve sonra 30 dakikada bir kendiliğinden güncellenir.", "Copy the command, paste it into Terminal and press Return. Your limit arrives within seconds, then refreshes on its own every 30 minutes."))
                         .foregroundStyle(Ink.soft)
-                    Button(copied ? L("Kopyalandı", "Copied") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(Setup.command, forType: .string)
-                        copied = true
+                    Button(copied == Setup.command ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
+                        copy(Setup.command)
                     }
                     .buttonStyle(Pill())
                 }
@@ -191,6 +252,7 @@ struct PanelView: View {
             answer
                 .font(.system(size: 18))
                 .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 11).padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Ink.card, in: RoundedRectangle(cornerRadius: 12))
@@ -261,22 +323,51 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle(L("Kalan yerine kullanılanı göster", "Show used instead of left"), isOn: $store.showUsed)
                 .toggleStyle(.switch).controlSize(.small)
+            Toggle(L("Cam görünüm (arkası hafif görünür)", "Glass look (see-through background)"), isOn: $store.glass)
+                .toggleStyle(.switch).controlSize(.small)
+                .help(L("Panel zemini macOS menüleri gibi buzlu cam olur. Sistem Ayarları'nda \"Saydamlığı azalt\" açıksa düz görünür.", "The panel background becomes frosted glass like macOS menus. With Reduce Transparency on, it stays solid."))
             Toggle(L("Bilgisayar açılınca başlat", "Open at login"), isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
                 .toggleStyle(.switch).controlSize(.small)
+            notificationSettings
             Button(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }.buttonStyle(Pill())
             Button(store.codexFolder == nil ? L("Codex klasörünü seç", "Choose Codex Folder") : L("Codex klasörünü değiştir", "Change Codex Folder")) { store.chooseFolder(.codex) }
                 .buttonStyle(Pill())
-            Button(L("Arka plan güncellemesini kaldır", "Remove Background Refresh")) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(Setup.removeCommand, forType: .string)
-            }
-            .buttonStyle(Pill())
-            .help(L("Kaldırma komutunu kopyalar; Terminal'e yapıştırıp Enter'a bas.", "Copies the removal command; paste it into Terminal and press Return."))
+            Button(copied == Setup.removeCommand ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
+                                                 : L("Arka plan güncellemesini kaldır", "Remove Background Refresh")) { copy(Setup.removeCommand) }
+                .buttonStyle(Pill())
+                .help(L("Kaldırma komutunu kopyalar; Terminal'e yapıştırıp Enter'a bas.", "Copies the removal command; paste it into Terminal and press Return."))
+            Button(copied == Setup.uninstallCommand ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
+                                                    : L("Claude Code'dan tamamen kaldır", "Remove Fully from Claude Code")) { copy(Setup.uninstallCommand) }
+                .buttonStyle(Pill())
+                .help(L("Arka plan güncellemesini, durum satırını ve limitjar klasörünü kaldıran komutu kopyalar. Eski durum satırın varsa geri konur.", "Copies a command that removes background refresh, the status line and the limitjar folder. Your previous status line, if any, is restored."))
             Button(L("Limitly'den çık", "Quit Limitly")) { NSApp.terminate(nil) }.buttonStyle(Pill())
         }
         .padding(.top, 10)
         .overlay(alignment: .top) { Rectangle().fill(Ink.track).frame(height: 1) }
         .padding(.top, 10)
+    }
+
+    /// Bildirimler: ana anahtar ve hangi durumlarda haber verileceği.
+    @ViewBuilder private var notificationSettings: some View {
+        Toggle(L("Bildirimler", "Notifications"), isOn: $store.notify.on)
+            .toggleStyle(.switch).controlSize(.small)
+        if store.notify.on {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Haber ver:", "Notify me:")).foregroundStyle(Ink.soft)
+                Toggle(L("%65 dolunca", "At 65% used"), isOn: $store.notify.at65)
+                Toggle(L("%85 dolunca", "At 85% used"), isOn: $store.notify.at85)
+                Toggle(L("Bu hızla yetmeyecekse", "If it won't last at this pace"), isOn: $store.notify.pace)
+                Toggle(L("Limit yenilenince", "When the limit resets"), isOn: $store.notify.reset)
+            }
+            .toggleStyle(.checkbox)
+            .padding(.leading, 12)
+            if store.notificationsDenied {
+                HStack(spacing: 6) {
+                    Text(L("Bildirim izni kapalı.", "Notifications are turned off for Limitly.")).foregroundStyle(Ink.warn)
+                    Button(L("Sistem Ayarları'nda aç", "Open System Settings")) { store.openNotificationSettings() }.buttonStyle(Pill())
+                }
+            }
+        }
     }
 
     private var footer: some View {
@@ -299,6 +390,14 @@ struct PanelView: View {
             text += " · limit " + (minutes < 1 ? L("az önce", "just now") : minutes < 60 ? L("\(minutes) dk önce", "\(minutes) min ago") : Format.when(at, now: store.now))
         }
         return text
+    }
+
+    /// Komutu panoya koyar; düğme 3 saniye "Kopyalandı" der.
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copied = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if copied == text { copied = nil } }
     }
 
     private func labelled(_ left: String, _ right: String) -> some View {
@@ -356,6 +455,7 @@ struct Welcome: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Setup.command, forType: .string)
                     copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { copied = false }
                 }
                 .buttonStyle(Pill())
                 .disabled(!store.folderLooksRight)
@@ -506,10 +606,15 @@ struct WeekChart: View {
                         .font(.system(size: 11)).foregroundStyle(Ink.soft)
                 }
                 .help("\(day.start.formatted(.dateTime.day().month(.wide).locale(Format.locale))): \(Format.tokens(Double(day.total))) " + L("token", "tokens"))
+                // Ekran okuyucu her günü tek öğe olarak okur: "8 Aralık: 9,7 Mn token".
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(day.start.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Format.locale))): \(Format.tokens(Double(day.total))) " + L("token", "tokens"))
             }
         }
         .frame(height: 112)
         .padding(.top, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("Son 7 günün token kullanımı", "Token use over the last 7 days"))
     }
 }
 
@@ -571,6 +676,8 @@ struct Segment<Value: Hashable>: View {
                 }
                 .buttonStyle(.plain)
                 .help(help)
+                // "☀︎" gibi simgeler yerine anlamı okunsun.
+                .accessibilityLabel(help)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -593,12 +700,15 @@ enum Setup {
     static var command: String {
         """
         mkdir -p ~/.claude/limitjar ~/Library/LaunchAgents && cat > ~/.claude/limitjar/statusline.sh <<'LIMITJAR'
-        \(resource("statusline"))
+        \(resource("statusline").replacingOccurrences(of: "\nlang=tr\n", with: "\nlang=\(Lang.turkish ? "tr" : "en")\n"))
         LIMITJAR
         cat > ~/.claude/limitjar/refresh.sh <<'LIMITJAR'
         \(resource("refresh"))
         LIMITJAR
-        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; cp "$f" "$f.limitjar-yedek" && /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" 2>/dev/null && /usr/bin/plutil -convert json -r "$f" || echo "\(L("Not: settings.json içinde zaten bir statusLine var; değiştirilmedi.", "Note: settings.json already has a statusLine; left unchanged."))"
+        f=~/.claude/settings.json; [ -f "$f" ] || echo '{}' > "$f"; [ -f "$f.limitjar-yedek" ] || cp "$f" "$f.limitjar-yedek"
+        old=$(/usr/bin/plutil -extract statusLine.command raw -o - "$f" 2>/dev/null)
+        case "$old" in ""|*limitjar/statusline.sh*) ;; *) printf '%s' "$old" > ~/.claude/limitjar/previous-statusline; echo "\(L("Mevcut durum satırın korunuyor; limit sonuna eklenecek.", "Keeping your existing status line; limits are added at its end."))";; esac
+        /usr/bin/plutil -remove statusLine "$f" 2>/dev/null; /usr/bin/plutil -insert statusLine -json '{"type":"command","command":"/bin/sh \\"$HOME/.claude/limitjar/statusline.sh\\""}' "$f" && /usr/bin/plutil -convert json -r "$f"
         p=~/Library/LaunchAgents/\(agent).plist; cat > "$p" <<LIMITJAR
         <?xml version="1.0" encoding="UTF-8"?>
         <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -619,5 +729,19 @@ enum Setup {
     static var removeCommand: String {
         "launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; rm -f ~/Library/LaunchAgents/\(agent).plist ~/.claude/limitjar/refresh.sh && echo \"\(L("Arka plan güncellemesi kaldırıldı.", "Background refresh removed."))\""
     }
-}
 
+    /// Limitly'nin Claude Code'a eklediği her şeyi kaldırır: arka plan güncellemesi, durum satırı
+    /// (kullanıcının eski durum satırı varsa geri konur) ve ~/.claude/limitjar klasörü.
+    static var uninstallCommand: String {
+        """
+        launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; rm -f ~/Library/LaunchAgents/\(agent).plist
+        f=~/.claude/settings.json; d=~/.claude/limitjar
+        if [ -f "$f" ] && /usr/bin/plutil -extract statusLine.command raw -o - "$f" 2>/dev/null | grep -q limitjar/statusline.sh; then
+          if [ -s "$d/previous-statusline" ]; then /usr/bin/plutil -replace statusLine.command -string "$(cat "$d/previous-statusline")" "$f"; else /usr/bin/plutil -remove statusLine "$f"; fi
+          /usr/bin/plutil -convert json -r "$f"
+        fi
+        rm -rf "$d" && echo "\(L("Limitly, Claude Code'dan tamamen kaldırıldı.", "Limitly has been fully removed from Claude Code."))"
+
+        """
+    }
+}

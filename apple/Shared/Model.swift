@@ -11,7 +11,12 @@ struct LimitRow: Codable, Identifiable {
     var reset: Date? { resetsAt.map { Date(timeIntervalSince1970: $0) } }
     /// Gösterilecek yüzde: kullanılan (used = true) ya da kalan.
     func shown(_ used: Bool) -> Int { used ? 100 - remaining : remaining }
-    var shortTitle: String { id == "five_hour" ? L("5 saat", "5 hours") : L("Hafta", "Week") }
+    var isCodex: Bool { id.hasPrefix("codex-") }
+    /// "5 saat" / "Hafta"; Codex satırlarında başında "Codex".
+    var shortTitle: String {
+        let window = id.hasSuffix("five_hour") ? L("5 saat", "5 hours") : L("Hafta", "Week")
+        return isCodex ? "Codex " + window.lowercased(with: Format.locale) : window
+    }
 
     /// Sıfırlanma geçtiyse eldeki yüzde artık geçerli değildir.
     func expired(at now: Date) -> Bool { reset.map { $0 <= now } ?? false }
