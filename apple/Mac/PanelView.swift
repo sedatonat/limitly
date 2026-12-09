@@ -372,19 +372,35 @@ struct PanelView: View {
 
     private var footer: some View {
         HStack(spacing: 8) {
-            Text(status).foregroundStyle(Ink.soft)
-            Spacer()
+            Text(status).foregroundStyle(Ink.soft).lineLimit(1)
+                .help(L("Son güncelleme ve limit bilgisinin yaşı", "Last update and age of the limit data"))
+            Spacer(minLength: 4)
             Button(L("↻ Yenile", "↻ Refresh")) { store.refresh() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
-            Button("⚙︎") { settingsOpen.toggle() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
-                .accessibilityLabel(L("Ayarlar", "Settings"))
+            settingsButton
         }
         .font(.system(size: 11))
         .padding(.top, 10)
     }
 
+    /// "⚙︎ Ayarlar ⌄": açılıp kapandığı oktan belli.
+    private var settingsButton: some View {
+        Button { settingsOpen.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "gearshape")
+                Text(L("Ayarlar", "Settings")).fontWeight(.semibold)
+                Image(systemName: settingsOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Ink.accent)
+        .accessibilityLabel(L("Ayarlar", "Settings"))
+        .accessibilityValue(settingsOpen ? L("açık", "expanded") : L("kapalı", "collapsed"))
+    }
+
     private var status: String {
         guard let updated = store.updatedAt else { return "" }
-        var text = L("Güncellendi ", "Updated ") + "\(updated.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits).locale(Format.locale)))"
+        var text = "\(updated.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits).locale(Format.locale)))"
         if let at = store.tabLimits.at {
             let minutes = Int(store.now.timeIntervalSince(at) / 60)
             text += " · limit " + (minutes < 1 ? L("az önce", "just now") : minutes < 60 ? L("\(minutes) dk önce", "\(minutes) min ago") : Format.when(at, now: store.now))

@@ -56,6 +56,8 @@ final class Store: ObservableObject {
     /// Yeni kullanıcının göreceği ekranları denemek için açılış seçenekleri.
     static let fresh = CommandLine.arguments.contains("-fresh")
     static let noLimits = CommandLine.arguments.contains("-no-limits")
+    /// Görsel çizme açılışları: bildirim gönderilmez, izin istenmez.
+    static let rendering = CommandLine.arguments.contains { $0.hasPrefix("-render-") }
 
     init() {
         theme = Theme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
@@ -269,7 +271,7 @@ final class Store: ObservableObject {
 
     /// Limit %65/%85'e gelince, bu hızla yetmeyecekse ve (istenirse) yenilenince haber verir.
     private func checkNotifications() {
-        guard onboarded, !Store.fresh, !CommandLine.arguments.contains("-render-panel") else { return }
+        guard onboarded, !Store.fresh, !Store.rendering else { return }
         var events = Notify.check(limits.windows, at: limits.at, now: now, settings: notify, state: &notifyState)
         events += Notify.check(codexLimits.windows, at: codexLimits.at, now: now, settings: notify, state: &notifyState)
         if let data = try? JSONEncoder().encode(notifyState) { defaults.set(data, forKey: "notifyState") }
@@ -292,7 +294,7 @@ final class Store: ObservableObject {
     /// İzni ilk açılışta, kurulum bitince ve bildirim anahtarı açılınca ister.
     func askNotificationPermission() {
         // Görsel çizerken izin penceresi açılmasın.
-        guard notify.on, !CommandLine.arguments.contains("-render-panel") else { return }
+        guard notify.on, !Store.rendering else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in
             UNUserNotificationCenter.current().getNotificationSettings { settings in
                 Task { @MainActor in self.notificationsDenied = settings.authorizationStatus == .denied }
