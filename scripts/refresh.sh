@@ -13,8 +13,16 @@ file="$dir/limits.json"
 minutes=$(cat "$dir/refresh-interval" 2>/dev/null)
 case "$minutes" in 15|30|60) ;; *) minutes=30 ;; esac
 
-# Limit dosyası bu aralıktan daha yeniyse (5 dakika pay) soru sormaya gerek yok.
-if [ -f "$file" ] && [ $(( $(date +%s) - $(stat -f %m "$file") )) -lt $(( minutes * 60 - 300 )) ]; then exit 0; fi
+# Dosya şu kadar saniyeden eski mi (ya da hiç yok mu)?
+older() { [ ! -f "$1" ] || [ $(( $(date +%s) - $(stat -f %m "$1") )) -ge "$2" ]; }
+
+# Fable'ın haftalık limiti yalnız Fable'a sorulunca gelir. Uygulamada açıksa
+# 3 saatte bir en küçük model yerine Fable'a sorulur (biraz daha fazla token).
+model=haiku
+if [ -f "$dir/fable-on" ] && older "$dir/fable-tried" 10500; then
+  model=fable
+# Limit dosyası aralıktan daha yeniyse (5 dakika pay) soru sormaya gerek yok.
+elif ! older "$file" $(( minutes * 60 - 300 )); then exit 0; fi
 
 claude=""
 for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
@@ -26,7 +34,8 @@ done
 cd "$dir" || exit 0
 out="$dir/refresh.tmp.$$"
 umask 077
-"$claude" -p "Reply with: ok" --model haiku --max-turns 1 --tools "" --system-prompt "Reply with: ok" \
+[ "$model" = fable ] && : > "$dir/fable-tried"
+"$claude" -p "Reply with: ok" --model "$model" --max-turns 1 --tools "" --system-prompt "Reply with: ok" \
   --strict-mcp-config --disable-slash-commands --no-session-persistence --setting-sources "" \
   --output-format stream-json --verbose < /dev/null > "$out" 2>/dev/null &
 pid=$!
@@ -50,6 +59,14 @@ for key in five_hour seven_day; do
   [ -n "$json" ] && json="$json,"
   json="$json\"$key\":{\"used_percentage\":$percent,\"resets_at\":$resets}"
 done
+if [ "$model" = fable ]; then
+  used=$(printf '%s' "$windows" | /usr/bin/plutil -extract seven_day_overage_included.utilization raw -o - - 2>/dev/null)
+  resets=$(printf '%s' "$windows" | /usr/bin/plutil -extract seven_day_overage_included.resetsAt raw -o - - 2>/dev/null)
+  if [ -n "$used" ] && [ -n "$resets" ]; then
+    percent=$(awk -v u="$used" 'BEGIN { printf "%.0f", u * 100 }')
+    printf '{"used_percentage":%s,"resets_at":%s}' "$percent" "$resets" > "$dir/fable.tmp.$$" && mv "$dir/fable.tmp.$$" "$dir/fable.json"
+  fi
+fi
 [ -n "$json" ] || exit 0
 printf '{%s}' "$json" > "$dir/limits.tmp.$$" && mv "$dir/limits.tmp.$$" "$file"
 printf 'limitly-refresh\n' > "$dir/last-call"

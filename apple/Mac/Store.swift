@@ -36,7 +36,11 @@ final class Store: ObservableObject {
     @Published var glass: Bool { didSet { defaults.set(glass, forKey: "glass"); Ink.glass = glass } }
     /// Arka plan güncelleme aralığı, dakika (15, 30 ya da 60). Betik bunu limitjar klasöründen okur.
     @Published var refreshMinutes: Int { didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes"); writeRefreshInterval() } }
-    /// Kurulu arka plan betiği eski: aralık ayarını okumuyor.
+    /// Fable'ın haftalık limiti: yalnız Fable'a sorulunca gelir, bu yüzden isteğe bağlı.
+    @Published var fableLimitOn: Bool { didSet { defaults.set(fableLimitOn, forKey: "fableLimit"); writeRefreshInterval(); checkRefreshScript(); readFableLimit() } }
+    @Published private(set) var fableLimit: FableLimit?
+    struct FableLimit: Equatable { let used: Int, resets: Date, at: Date }
+    /// Kurulu arka plan betiği eski: ayarları okumuyor.
     @Published private(set) var refreshOutdated = false
     @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed"); writeSnapshot() } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
@@ -69,6 +73,7 @@ final class Store: ObservableObject {
         showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
         loginWarningHidden = defaults.bool(forKey: "loginWarningHidden")
         refreshWarningHidden = defaults.bool(forKey: "refreshWarningHidden")
+        fableLimitOn = defaults.bool(forKey: "fableLimit")
         let minutes = defaults.integer(forKey: "refreshMinutes")
         refreshMinutes = [15, 30, 60].contains(minutes) ? minutes : 30
         let glass = defaults.object(forKey: "glass") as? Bool ?? true
@@ -182,6 +187,7 @@ final class Store: ObservableObject {
         if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
         writeRefreshInterval()
         checkRefreshScript()
+        readFableLimit()
         checkNotifications()
         scan()
         scanCodex()
@@ -379,9 +385,30 @@ final class Store: ObservableObject {
         let dir = folder.appendingPathComponent("limitjar")
         let file = dir.appendingPathComponent("refresh-interval")
         let value = "\(refreshMinutes)"
-        if FileManager.default.fileExists(atPath: dir.path), (try? String(contentsOf: file, encoding: .utf8)) != value {
+        guard FileManager.default.fileExists(atPath: dir.path) else { return }
+        if (try? String(contentsOf: file, encoding: .utf8)) != value {
             try? value.write(to: file, atomically: true, encoding: .utf8)
         }
+        let flag = dir.appendingPathComponent("fable-on")
+        if fableLimitOn != FileManager.default.fileExists(atPath: flag.path) {
+            if fableLimitOn { try? "".write(to: flag, atomically: true, encoding: .utf8) }
+            else { try? FileManager.default.removeItem(at: flag) }
+        }
+    }
+
+    private func readFableLimit() {
+        var found: FableLimit?
+        if fableLimitOn, !Store.noLimits, let folder {
+            let file = folder.appendingPathComponent("limitjar/fable.json")
+            if let data = try? Data(contentsOf: file),
+               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let used = json["used_percentage"] as? Int, let resets = json["resets_at"] as? Double,
+               let at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+               Date(timeIntervalSince1970: resets) > Date() {
+                found = FableLimit(used: min(max(used, 0), 100), resets: Date(timeIntervalSince1970: resets), at: at)
+            }
+        }
+        if found != fableLimit { fableLimit = found }
     }
 
     private func checkRefreshScript() {
@@ -389,7 +416,7 @@ final class Store: ObservableObject {
             refreshOutdated = false
             return
         }
-        refreshOutdated = !script.contains("refresh-interval")
+        refreshOutdated = !script.contains("refresh-interval") || (fableLimitOn && !script.contains("fable-on"))
     }
     /// Codex limiti yalnız Codex'te bir yanıt gelince yazılır.
     var codexAgeHours: Int? { ageHours(codexLimits) }

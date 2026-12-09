@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 @main
 struct LimitJarMac: App {
@@ -9,6 +10,7 @@ struct LimitJarMac: App {
         let store = Store()
         _store = StateObject(wrappedValue: store)
         PanelRender.runIfAsked(store)
+        TestNotification.runIfAsked()
     }
 
     var body: some Scene {
@@ -260,3 +262,31 @@ enum RingIcon {
 
 
 
+
+/// Bildirimin gerçekten ekrana düştüğünü denemek için: gerçek kurallarla örnek bir "%65" uyarısı.
+///   open -n Limitly.app --args -test-notification
+@MainActor
+enum TestNotification {
+    static func runIfAsked() {
+        guard CommandLine.arguments.contains("-test-notification") else { return }
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let allowed = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+            var state = NotifyState()
+            let window = LimitWindow(key: "seven_day", percent: 66, resetsAt: Date().addingTimeInterval(3 * 86400))
+            let events = Notify.check([window], at: Date(), now: Date(),
+                                      settings: NotifySettings(on: true, at65: true, at85: true, pace: false, reset: false), state: &state)
+            for event in events {
+                let content = UNMutableNotificationContent()
+                content.title = event.title
+                content.body = event.body
+                content.sound = .default
+                try? await center.add(UNNotificationRequest(identifier: "test-" + event.id, content: content, trigger: nil))
+            }
+            print("allowed=\(allowed) events=\(events.count)")
+            fflush(stdout)
+            try? await Task.sleep(for: .seconds(3))
+            NSApp.terminate(nil)
+        }
+    }
+}

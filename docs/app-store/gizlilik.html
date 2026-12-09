@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LimitJar — Gizlilik Politikası / Privacy Policy</title>
+<title>Limitly — Gizlilik Politikası / Privacy Policy</title>
 <style>
   body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 680px; margin: 40px auto; padding: 0 20px; color: #1d1d1f; }
   h1 { font-size: 28px; } h2 { font-size: 20px; margin-top: 36px; }
@@ -13,19 +13,31 @@
 </style>
 </head>
 <body>
-<h1>LimitJar Gizlilik Politikası</h1>
-<p class="muted">Son güncelleme: 8 Aralık 2026</p>
+<h1>Limitly Gizlilik Politikası</h1>
+<p class="muted">Son güncelleme: 9 Aralık 2026</p>
 
-<p>LimitJar, Claude ve Codex (ChatGPT) abonelik limitinizi ve token kullanımınızı Mac'inizin üst barında gösteren bir uygulamadır. Kısacası: <strong>hiçbir veriniz bilgisayarınızdan çıkmaz.</strong></p>
+<p>Limitly, Claude ve Codex (ChatGPT) abonelik limitinizi ve token kullanımınızı Mac'inizin üst barında gösteren bir uygulamadır. Kısacası: <strong>uygulama internete bağlanmaz ve bize hiçbir veri gelmez.</strong> Limiti kendiliğinden güncelleyen arka plan işini kurarsanız, o iş sizin Claude Code'unuz üzerinden Anthropic'e küçük bir istek gönderir (aşağıda anlatılıyor).</p>
 
 <h2>Okunan veriler</h2>
-<p>LimitJar yalnızca sizin seçtiğiniz klasörleri okur: Claude klasörü (genellikle <code>~/.claude</code>) ve isterseniz Codex klasörü (genellikle <code>~/.codex</code>). Oradaki kayıtlardan yalnızca şunları kullanır: model adı, zaman, token sayıları ve limit doluluğu. Sohbetlerinizin içeriği okunsa bile saklanmaz, gösterilmez, gönderilmez.</p>
+<p>Limitly yalnızca sizin seçtiğiniz klasörleri okur: Claude klasörü (genellikle <code>~/.claude</code>) ve isterseniz Codex klasörü (genellikle <code>~/.codex</code>). Oradaki kayıtlardan yalnızca şunları kullanır: model adı, zaman, token sayıları ve limit doluluğu. Sohbetlerinizin içeriği okunsa bile saklanmaz, gösterilmez, gönderilmez.</p>
 
 <h2>Saklanan veriler</h2>
 <p>Hesaplanan toplamlar (ör. "bugün 1,2 milyon token") yalnızca Mac'inizde, uygulamanın kendi klasöründe tutulur; widget da bu özeti oradan okur. Uygulamayı silince bu dosyalar da silinir.</p>
+<p>Uygulama ayrıca seçtiğiniz Claude klasörünün içindeki <code>limitjar</code> alt klasörüne iki küçük dosya yazar: özetin bir kopyası ve seçtiğiniz güncelleme sıklığı. Bunlar ve kurulum komutunun eklediği dosyalar uygulamayı silince <strong>kendiliğinden silinmez</strong>; silmeden önce ayarlardaki "Claude Code'dan tamamen kaldır" satırını kullanın.</p>
+
+<h2>İsteğe bağlı arka plan güncellemesi</h2>
+<p>Limit yüzdesini almak için uygulama bir kurulum komutu verir; bu komutu Terminal'de siz çalıştırırsınız. Komut, Claude Code'a bir durum satırı ve 15, 30 ya da 60 dakikada bir çalışan bir arka plan işi ekler. Bu iş, Mac'inizde kurulu Claude Code'u kullanarak en küçük modele tek kelimelik bir soru sorar ve yanıtla gelen limit yüzdesini kaydeder.</p>
+<ul>
+<li>İstek sizin hesabınızla Anthropic'e gider ve Anthropic'in gizlilik koşullarına tabidir.</li>
+<li>Sohbetleriniz ya da dosyalarınız gönderilmez; istek sohbet geçmişine kaydedilmez.</li>
+<li>Her istek abonelik limitinizden çok az token harcar.</li>
+<li>"Fable limitini de göster" ayarını açarsanız (varsayılan kapalı) 3 saatte bir istek en küçük model yerine Fable'a gider; bu biraz daha fazla token harcar.</li>
+<li>Uygulama ve betikler hesap bilginizi ya da anahtarınızı okumaz, saklamaz.</li>
+<li>Ayarlardaki "Arka plan güncellemesini kaldır" satırıyla durdurulur.</li>
+</ul>
 
 <h2>Paylaşılan veriler</h2>
-<p>Yok. LimitJar internete bağlanmaz; reklam, analiz, izleme veya hata raporlama aracı içermez. Geliştirici olarak sizinle ilgili hiçbir veriye erişimimiz yoktur.</p>
+<p>Bizimle hiçbir veri paylaşılmaz. Limitly internete bağlanmaz; reklam, analiz, izleme veya hata raporlama aracı içermez. Geliştirici olarak sizinle ilgili hiçbir veriye erişimimiz yoktur. Bildirimler Mac'inizde oluşturulur.</p>
 
 <h2>Çocuklar</h2>
 <p>Uygulama kişisel veri toplamadığı için yaş grubuna göre farklı bir işlem yapılmaz.</p>
@@ -35,19 +47,31 @@
 
 <hr>
 
-<h1>LimitJar Privacy Policy</h1>
-<p class="muted">Last updated: December 8, 2026</p>
+<h1>Limitly Privacy Policy</h1>
+<p class="muted">Last updated: December 9, 2026</p>
 
-<p>LimitJar shows your Claude and Codex (ChatGPT) subscription limits and token usage in the Mac menu bar. In short: <strong>none of your data ever leaves your computer.</strong></p>
+<p>Limitly shows your Claude and Codex (ChatGPT) subscription limits and token usage in the Mac menu bar. In short: <strong>the app makes no network connections and no data ever reaches us.</strong> If you install the background job that keeps your limit up to date, that job sends a tiny request to Anthropic through your own Claude Code (described below).</p>
 
 <h2>What is read</h2>
-<p>LimitJar only reads the folders you choose: your Claude folder (usually <code>~/.claude</code>) and, optionally, your Codex folder (usually <code>~/.codex</code>). From those logs it uses only the model name, time, token counts and limit usage. Conversation content is never stored, shown or sent.</p>
+<p>Limitly only reads the folders you choose: your Claude folder (usually <code>~/.claude</code>) and, optionally, your Codex folder (usually <code>~/.codex</code>). From those logs it uses only the model name, time, token counts and limit usage. Conversation content is never stored, shown or sent.</p>
 
 <h2>What is stored</h2>
 <p>Computed totals are kept only on your Mac, in the app's own container, where the widget reads them. Deleting the app deletes them.</p>
+<p>The app also writes two small files into the <code>limitjar</code> subfolder of the Claude folder you chose: a copy of the summary and your refresh interval. These, and the files added by the setup command, are <strong>not removed</strong> when you delete the app; use "Remove Fully from Claude Code" in settings first.</p>
+
+<h2>Optional background refresh</h2>
+<p>To get the limit percentage, the app gives you a setup command that you run yourself in Terminal. It adds a status line to Claude Code and a background job that runs every 15, 30 or 60 minutes. The job uses the Claude Code installed on your Mac to ask the smallest model a one-word question and saves the limit percentage that comes back.</p>
+<ul>
+<li>The request goes to Anthropic under your account and is subject to Anthropic's privacy terms.</li>
+<li>Your chats and files are not sent; the request is not saved to your chat history.</li>
+<li>Each request uses a very small number of tokens from your subscription limit.</li>
+<li>If you turn on "Also show the Fable limit" (off by default), every 3 hours the request goes to Fable instead of the smallest model, which uses a bit more.</li>
+<li>Neither the app nor its scripts read or store your account details or keys.</li>
+<li>Stop it with "Remove Background Refresh" in settings.</li>
+</ul>
 
 <h2>What is shared</h2>
-<p>Nothing. LimitJar makes no network connections and contains no ads, analytics, tracking or crash reporting. The developer has no access to any of your data.</p>
+<p>Nothing is shared with us. Limitly makes no network connections and contains no ads, analytics, tracking or crash reporting. The developer has no access to any of your data. Notifications are created on your Mac.</p>
 
 <h2>Contact</h2>
 <p><a href="mailto:info@sedatonat.com">info@sedatonat.com</a></p>

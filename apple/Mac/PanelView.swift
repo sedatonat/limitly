@@ -99,9 +99,6 @@ struct PanelView: View {
         HStack {
             Text(verbatim: "Limitly").font(.system(size: 15, weight: .bold))
             Spacer()
-            Segment(options: [(Store.Theme.system, L("Oto", "Auto"), L("Bilgisayarın ayarını izle", "Follow system setting")),
-                              (.light, "☀︎", L("Gündüz modu", "Light mode")), (.dark, "☾", L("Gece modu", "Dark mode"))],
-                    selection: $store.theme)
         }
     }
 
@@ -204,6 +201,7 @@ struct PanelView: View {
             }
         } else if let main = store.limits.main {
             limit(main, store.limits)
+            if let fable = store.fableLimit { fableRow(fable) }
         } else {
             Note {
                 Text(store.limits.calledAt == nil
@@ -219,6 +217,33 @@ struct PanelView: View {
                 }
             }
         }
+    }
+
+    /// Fable'ın kendi haftalık payı (3 saatte bir güncellenir).
+    private func fableRow(_ fable: Store.FableLimit) -> some View {
+        let shown = store.showUsed ? fable.used : 100 - fable.used
+        let minutes = max(Int(store.now.timeIntervalSince(fable.at) / 60), 0)
+        let age = minutes < 1 ? L("az önce", "just now") : minutes < 60 ? L("\(minutes) dk önce", "\(minutes) min ago") : L("\(minutes / 60) sa önce", "\(minutes / 60) h ago")
+        let title = store.showUsed ? L("Fable haftalık kullanım", "Fable weekly used") : L("Fable haftalık kalan", "Fable weekly left")
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.system(size: 11)).foregroundStyle(Ink.soft)
+                Text("· " + age).font(.system(size: 11)).foregroundStyle(Ink.soft)
+                Spacer()
+                Text(pct(shown)).font(.system(size: 11, weight: .bold))
+            }
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Ink.track)
+                    Capsule().fill(Color(nsColor: RingIcon.violet)).frame(width: max(geometry.size.width * CGFloat(shown) / 100, 4))
+                }
+            }
+            .frame(height: 8)
+        }
+        .padding(.top, 4)
+        .help(L("Fable'ın kendi haftalık limiti. 3 saatte bir güncellenir.", "Fable's own weekly limit. Refreshed every 3 hours."))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(pct(shown)), \(age)")
     }
 
     @ViewBuilder private var codexLimitSection: some View {
@@ -405,6 +430,15 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var generalRows: some View {
+        HStack {
+            Text(L("Görünüm", "Appearance"))
+            Spacer()
+            Segment(options: [(Store.Theme.system, L("Oto", "Auto"), L("Bilgisayarın ayarını izle", "Follow system setting")),
+                              (.light, "☀︎", L("Gündüz modu", "Light mode")), (.dark, "☾", L("Gece modu", "Dark mode"))],
+                    selection: $store.theme)
+        }
+        .padding(.vertical, 5)
+        Divider()
         switchRow(L("Kullanılanı göster", "Show used"), $store.showUsed)
             .help(L("Kapalıysa kalan limit gösterilir", "When off, the limit left is shown"))
         Divider()
@@ -435,7 +469,9 @@ struct PanelView: View {
                               (30, L("30 dk", "30 min"), L("30 dakikada bir", "Every 30 minutes")),
                               (60, L("1 saat", "1 hour"), L("Saatte bir", "Every hour"))],
                     selection: $store.refreshMinutes, wide: true)
-            Text(L("Her güncelleme limitinden çok az token harcar.", "Each refresh uses a very small amount of your limit."))
+            Divider()
+            switchRow(L("Fable limitini de göster", "Also show the Fable limit"), $store.fableLimitOn)
+            Text(L("Her güncelleme limitinden çok az token harcar. Fable limiti için 3 saatte bir Fable'a sorulur; bu biraz daha fazla harcar.", "Each refresh uses a very small amount of your limit. The Fable limit asks Fable every 3 hours, which uses a bit more."))
                 .font(.system(size: 11)).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 8)
