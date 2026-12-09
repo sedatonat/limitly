@@ -83,8 +83,11 @@ struct PanelView: View {
             if store.tab == .codex { codexLimitSection } else { limitSection }
             Divider().overlay(Ink.track).padding(.vertical, 2)
             usageSection
-            if settingsOpen { settings }
-            footer
+            // Düğme yerinde kalır; ayarlar altına açılır.
+            VStack(alignment: .leading, spacing: 0) {
+                footer
+                if settingsOpen { settings }
+            }
         }
     }
 
@@ -319,55 +322,82 @@ struct PanelView: View {
 
     // MARK: Ayarlar ve alt satır
 
+    /// Sistem Ayarları gibi iki liste; sağda "Ayarlar" yazısının altından aşağı inen mavi şerit.
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(L("Kalan yerine kullanılanı göster", "Show used instead of left"), isOn: $store.showUsed)
-                .toggleStyle(.switch).controlSize(.small)
-            Toggle(L("Cam görünüm (arkası hafif görünür)", "Glass look (see-through background)"), isOn: $store.glass)
-                .toggleStyle(.switch).controlSize(.small)
-                .help(L("Panel zemini macOS menüleri gibi buzlu cam olur. Sistem Ayarları'nda \"Saydamlığı azalt\" açıksa düz görünür.", "The panel background becomes frosted glass like macOS menus. With Reduce Transparency on, it stays solid."))
-            Toggle(L("Bilgisayar açılınca başlat", "Open at login"), isOn: Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
-                .toggleStyle(.switch).controlSize(.small)
-            notificationSettings
-            Button(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }.buttonStyle(Pill())
-            Button(store.codexFolder == nil ? L("Codex klasörünü seç", "Choose Codex Folder") : L("Codex klasörünü değiştir", "Change Codex Folder")) { store.chooseFolder(.codex) }
-                .buttonStyle(Pill())
-            Button(copied == Setup.removeCommand ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
-                                                 : L("Arka plan güncellemesini kaldır", "Remove Background Refresh")) { copy(Setup.removeCommand) }
-                .buttonStyle(Pill())
-                .help(L("Kaldırma komutunu kopyalar; Terminal'e yapıştırıp Enter'a bas.", "Copies the removal command; paste it into Terminal and press Return."))
-            Button(copied == Setup.uninstallCommand ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
-                                                    : L("Claude Code'dan tamamen kaldır", "Remove Fully from Claude Code")) { copy(Setup.uninstallCommand) }
-                .buttonStyle(Pill())
-                .help(L("Arka plan güncellemesini, durum satırını ve limitjar klasörünü kaldıran komutu kopyalar. Eski durum satırın varsa geri konur.", "Copies a command that removes background refresh, the status line and the limitjar folder. Your previous status line, if any, is restored."))
-            Button(L("Limitly'den çık", "Quit Limitly")) { NSApp.terminate(nil) }.buttonStyle(Pill())
-        }
-        .padding(.top, 10)
-        .overlay(alignment: .top) { Rectangle().fill(Ink.track).frame(height: 1) }
-        .padding(.top, 10)
-    }
-
-    /// Bildirimler: ana anahtar ve hangi durumlarda haber verileceği.
-    @ViewBuilder private var notificationSettings: some View {
-        Toggle(L("Bildirimler", "Notifications"), isOn: $store.notify.on)
-            .toggleStyle(.switch).controlSize(.small)
-        if store.notify.on {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L("Haber ver:", "Notify me:")).foregroundStyle(Ink.soft)
-                Toggle(L("%65 dolunca", "At 65% used"), isOn: $store.notify.at65)
-                Toggle(L("%85 dolunca", "At 85% used"), isOn: $store.notify.at85)
-                Toggle(L("Bu hızla yetmeyecekse", "If it won't last at this pace"), isOn: $store.notify.pace)
-                Toggle(L("Limit yenilenince", "When the limit resets"), isOn: $store.notify.reset)
-            }
-            .toggleStyle(.checkbox)
-            .padding(.leading, 12)
-            if store.notificationsDenied {
-                HStack(spacing: 6) {
-                    Text(L("Bildirim izni kapalı.", "Notifications are turned off for Limitly.")).foregroundStyle(Ink.warn)
-                    Button(L("Sistem Ayarları'nda aç", "Open System Settings")) { store.openNotificationSettings() }.buttonStyle(Pill())
+        VStack(spacing: 10) {
+            list { switchRows }
+            if store.notify.on && store.notificationsDenied {
+                list {
+                    actionRow(L("Bildirim izni kapalı: Sistem Ayarları'nı aç", "Notifications are off: open System Settings"), color: Ink.warn) { store.openNotificationSettings() }
                 }
             }
+            list { actionRows }
         }
+        .padding(.top, 8)
+        // Şerit panelin sağ kenar boşluğunda durur; hiçbir şey yana kaymaz.
+        .overlay(alignment: .trailing) { Capsule().fill(Ink.accent).frame(width: 4).offset(x: 9).accessibilityHidden(true) }
+    }
+
+    private func list<V: View>(@ViewBuilder _ rows: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 0) { rows() }
+            .padding(.horizontal, 12)
+            .background(Ink.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Ink.track, lineWidth: 1))
+    }
+
+    private func switchRow(_ title: String, _ value: Binding<Bool>) -> some View {
+        Toggle(isOn: value) { Text(title).frame(maxWidth: .infinity, alignment: .leading) }
+            .toggleStyle(.switch).controlSize(.mini).padding(.vertical, 7)
+    }
+
+    private func actionRow(_ title: String, color: Color = Ink.ink, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).foregroundStyle(color).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Ink.soft)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private var switchRows: some View {
+        switchRow(L("Kullanılanı göster", "Show used"), $store.showUsed)
+            .help(L("Kapalıysa kalan limit gösterilir", "When off, the limit left is shown"))
+        Divider()
+        switchRow(L("Cam görünüm", "Glass look"), $store.glass)
+            .help(L("Panel zemini macOS menüleri gibi buzlu cam olur. Sistem Ayarları'nda \"Saydamlığı azalt\" açıksa düz görünür.", "The panel background becomes frosted glass like macOS menus. With Reduce Transparency on, it stays solid."))
+        Divider()
+        switchRow(L("Açılışta başlat", "Open at login"), Binding(get: { store.startsAtLogin }, set: { store.setStartsAtLogin($0) }))
+        Divider()
+        switchRow(L("Bildirimler", "Notifications"), $store.notify.on)
+        if store.notify.on {
+            Divider()
+            switchRow(L("%65 dolunca", "At 65% used"), $store.notify.at65)
+            Divider()
+            switchRow(L("%85 dolunca", "At 85% used"), $store.notify.at85)
+            Divider()
+            switchRow(L("Bu hızla yetmeyecekse", "If it won't last"), $store.notify.pace)
+            Divider()
+            switchRow(L("Limit yenilenince", "When it resets"), $store.notify.reset)
+        }
+    }
+
+    @ViewBuilder private var actionRows: some View {
+        let pasted = L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
+        actionRow(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }
+        Divider()
+        actionRow(store.codexFolder == nil ? L("Codex klasörünü seç", "Choose Codex Folder") : L("Codex klasörünü değiştir", "Change Codex Folder")) { store.chooseFolder(.codex) }
+        Divider()
+        actionRow(copied == Setup.removeCommand ? pasted : L("Arka plan güncellemesini kaldır", "Remove Background Refresh")) { copy(Setup.removeCommand) }
+            .help(L("Kaldırma komutunu kopyalar; Terminal'e yapıştırıp Enter'a bas.", "Copies the removal command; paste it into Terminal and press Return."))
+        Divider()
+        actionRow(copied == Setup.uninstallCommand ? pasted : L("Claude Code'dan tamamen kaldır", "Remove Fully from Claude Code")) { copy(Setup.uninstallCommand) }
+            .help(L("Arka plan güncellemesini, durum satırını ve limitjar klasörünü kaldıran komutu kopyalar. Eski durum satırın varsa geri konur.", "Copies a command that removes background refresh, the status line and the limitjar folder. Your previous status line, if any, is restored."))
+        Divider()
+        actionRow(L("Limitly'den çık", "Quit Limitly")) { NSApp.terminate(nil) }
     }
 
     private var footer: some View {
@@ -394,6 +424,10 @@ struct PanelView: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Ink.accent)
+        .overlay(alignment: .bottom) {
+            // Açıkken yazının altını çizip sağdaki şeride bağlanır.
+            if settingsOpen { Capsule().fill(Ink.accent).frame(height: 3).padding(.trailing, -9).offset(y: 3).accessibilityHidden(true) }
+        }
         .accessibilityLabel(L("Ayarlar", "Settings"))
         .accessibilityValue(settingsOpen ? L("açık", "expanded") : L("kapalı", "collapsed"))
     }
