@@ -28,7 +28,7 @@ Limitly, Claude ve Codex (ChatGPT) aboneliğinizde ne kadar limit kaldığını 
 • Bir sohbet Fable ile çalışıyorsa mor "Fable" uyarısı
 • İsterseniz Fable'ın kendi haftalık limiti
 • Bugün, bu hafta ve bu ay harcanan token; modellere göre dağılım
-• Son 7 günün grafiği
+• Haftalık limitin gün gün seyri ve son 7 günün grafiği
 • Masaüstü widget'ı
 • Açık ve koyu görünüm
 
@@ -48,7 +48,7 @@ Limitly shows how much of your Claude and Codex (ChatGPT) subscription limits is
 • Purple "Fable" pill while a chat is running on Fable
 • Optionally, Fable's own weekly limit
 • Tokens used today, this week and this month, split by model
-• 7-day chart
+• How your weekly limit fills up, day by day, and a 7-day chart
 • Desktop widget
 • Light and dark appearance
 
@@ -73,7 +73,7 @@ Limitly is a menu bar app (no Dock icon). On first launch the menu bar shows "Se
 
 It reads local Claude Code logs (normally ~/.claude) and, optionally, Codex logs (normally ~/.codex) from folders the user selects, using security-scoped bookmarks. On a Mac without Claude Code or Codex the panel shows an empty state; this is expected.
 
-The limit percentage comes from Claude Code. A button copies a shell command that the user may run themselves in Terminal; it installs a Claude Code status line script and a per-user LaunchAgent that, every 15/30/60 minutes, runs the user's own Claude Code CLI with a one-word prompt and saves the returned limit percentage (if the user opts in, every 3 hours the prompt goes to the Fable model to also read its weekly limit). The app itself never runs commands and has no network entitlement. Besides its container, it writes only two small files into the "limitjar" subfolder of the folder the user selected (a usage summary and the chosen refresh interval). Removal commands are offered in Settings.
+The limit percentage comes from Claude Code. A button copies a shell command that the user may run themselves in Terminal; it installs a Claude Code status line script and a per-user LaunchAgent that, every 15/30/60 minutes, runs the user's own Claude Code CLI with a one-word prompt and saves the returned limit percentage (if the user opts in, every 3 hours the prompt goes to the Fable model to also read its weekly limit). The app itself never runs commands and has no network entitlement. Besides its container, it writes only small files into the "limitjar" subfolder of the folder the user selected (a usage summary and the user's refresh settings). Removal commands are offered in Settings.
 
 ## Ekran görüntüleri (Mac)
 16:10 oranında, şu boyutlardan biri: 1280×800, 1440×900, 2560×1600, 2880×1800. En az 1, en çok 10.

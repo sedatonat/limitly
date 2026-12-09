@@ -23,7 +23,7 @@
 
 <h2>Saklanan veriler</h2>
 <p>Hesaplanan toplamlar (ör. "bugün 1,2 milyon token") yalnızca Mac'inizde, uygulamanın kendi klasöründe tutulur; widget da bu özeti oradan okur. Uygulamayı silince bu dosyalar da silinir.</p>
-<p>Uygulama ayrıca seçtiğiniz Claude klasörünün içindeki <code>limitjar</code> alt klasörüne iki küçük dosya yazar: özetin bir kopyası ve seçtiğiniz güncelleme sıklığı. Bunlar ve kurulum komutunun eklediği dosyalar uygulamayı silince <strong>kendiliğinden silinmez</strong>; silmeden önce ayarlardaki "Claude Code'dan tamamen kaldır" satırını kullanın.</p>
+<p>Uygulama ayrıca seçtiğiniz Claude klasörünün içindeki <code>limitjar</code> alt klasörüne küçük dosyalar yazar: özetin bir kopyası ve güncelleme ayarlarınız. Bunlar ve kurulum komutunun eklediği dosyalar uygulamayı silince <strong>kendiliğinden silinmez</strong>; silmeden önce ayarlardaki "Claude Code'dan tamamen kaldır" satırını kullanın.</p>
 
 <h2>İsteğe bağlı arka plan güncellemesi</h2>
 <p>Limit yüzdesini almak için uygulama bir kurulum komutu verir; bu komutu Terminal'de siz çalıştırırsınız. Komut, Claude Code'a bir durum satırı ve 15, 30 ya da 60 dakikada bir çalışan bir arka plan işi ekler. Bu iş, Mac'inizde kurulu Claude Code'u kullanarak en küçük modele tek kelimelik bir soru sorar ve yanıtla gelen limit yüzdesini kaydeder.</p>
@@ -57,7 +57,7 @@
 
 <h2>What is stored</h2>
 <p>Computed totals are kept only on your Mac, in the app's own container, where the widget reads them. Deleting the app deletes them.</p>
-<p>The app also writes two small files into the <code>limitjar</code> subfolder of the Claude folder you chose: a copy of the summary and your refresh interval. These, and the files added by the setup command, are <strong>not removed</strong> when you delete the app; use "Remove Fully from Claude Code" in settings first.</p>
+<p>The app also writes a few small files into the <code>limitjar</code> subfolder of the Claude folder you chose: a copy of the summary and your refresh settings. These, and the files added by the setup command, are <strong>not removed</strong> when you delete the app; use "Remove Fully from Claude Code" in settings first.</p>
 
 <h2>Optional background refresh</h2>
 <p>To get the limit percentage, the app gives you a setup command that you run yourself in Terminal. It adds a status line to Claude Code and a background job that runs every 15, 30 or 60 minutes. The job uses the Claude Code installed on your Mac to ask the smallest model a one-word question and saves the limit percentage that comes back.</p>
