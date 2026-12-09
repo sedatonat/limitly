@@ -303,4 +303,18 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(Notify.check([], at: nil, now: later, settings: settings, state: &state).isEmpty)
         XCTAssertTrue(Notify.check([], at: nil, now: reset.addingTimeInterval(2 * daySeconds), settings: settings, state: &stale).isEmpty)
     }
+
+    func testWeekHistoryKeepsOnePointPerHour() {
+        let t = 3600.0 * 500_000
+        let reset = Date(timeIntervalSince1970: t + 3 * 86400)
+        let window = { (p: Double) in LimitWindow(key: "seven_day", percent: p, resetsAt: reset) }
+        var points = History.add([], window: window(10), at: Date(timeIntervalSince1970: t + 60))
+        points = History.add(points, window: window(12), at: Date(timeIntervalSince1970: t + 900))
+        XCTAssertEqual(points.map(\.used), [12])
+        points = History.add(points, window: window(20), at: Date(timeIntervalSince1970: t + 3700))
+        XCTAssertEqual(points.map(\.used), [12, 20])
+        XCTAssertEqual(History.add(points, window: window(20), at: Date(timeIntervalSince1970: t + 3700)), points)
+        XCTAssertEqual(History.add(points, window: window(1), at: Date(timeIntervalSince1970: t + 9 * 86400)).count, 1)
+        XCTAssertEqual(LimitPoint(plist: points[0].plist), points[0])
+    }
 }

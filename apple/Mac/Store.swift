@@ -58,9 +58,11 @@ final class Store: ObservableObject {
     private var lastCodexSave = Date.distantPast
     private var lastSnapshot = Data()
     private var timer: Timer?
+    /// Haftalık limitin geçmişi (anahtar: "claude" | "codex").
+    @Published private(set) var history: [String: [LimitPoint]] = [:]
     private var notifyState: NotifyState
 
-    static let scanEvery: TimeInterval = 30
+    static let scanEvery: TimeInterval = 60
     /// Yeni kullanıcının göreceği ekranları denemek için açılış seçenekleri.
     static let fresh = CommandLine.arguments.contains("-fresh")
     static let noLimits = CommandLine.arguments.contains("-no-limits")
@@ -92,6 +94,9 @@ final class Store: ObservableObject {
         if !Store.fresh {
             if let url = restoreFolder(key: "folder") { use(url) }
             if let url = restoreFolder(key: "codexFolder") { useCodex(url) }
+        }
+        for name in ["claude", "codex"] {
+            history[name] = (defaults.array(forKey: "history." + name) ?? []).compactMap { LimitPoint(plist: $0) }
         }
         refresh()
         if onboarded { askNotificationPermission() }
@@ -191,7 +196,18 @@ final class Store: ObservableObject {
         checkNotifications()
         scan()
         scanCodex()
+        remember(limits, as: "claude")
+        remember(codexLimits, as: "codex")
         writeSnapshot()
+    }
+
+    private func remember(_ limits: Limits, as name: String) {
+        guard !Store.rendering, let at = limits.at, let week = limits.windows.first(where: { $0.key == "seven_day" }) else { return }
+        let old = history[name] ?? []
+        let new = History.add(old, window: week, at: at)
+        guard new != old else { return }
+        history[name] = new
+        defaults.set(new.map(\.plist), forKey: "history." + name)
     }
 
     private func scanCodex() {
@@ -288,6 +304,10 @@ final class Store: ObservableObject {
         guard onboarded, !Store.fresh, !Store.rendering else { return }
         var events = Notify.check(limits.windows, at: limits.at, now: now, settings: notify, state: &notifyState)
         events += Notify.check(codexLimits.windows, at: codexLimits.at, now: now, settings: notify, state: &notifyState)
+        if let fableLimit {
+            let window = LimitWindow(key: "seven_day", percent: Double(fableLimit.used), resetsAt: fableLimit.resets, provider: "Fable")
+            events += Notify.check([window], at: fableLimit.at, now: now, settings: notify, state: &notifyState)
+        }
         if let data = try? JSONEncoder().encode(notifyState) { defaults.set(data, forKey: "notifyState") }
         guard !events.isEmpty else { return }
         let center = UNUserNotificationCenter.current()

@@ -202,6 +202,7 @@ struct PanelView: View {
         } else if let main = store.limits.main {
             limit(main, store.limits)
             if let fable = store.fableLimit { fableRow(fable) }
+            weekHistory(store.limits, "claude")
         } else {
             Note {
                 Text(store.limits.calledAt == nil
@@ -246,6 +247,53 @@ struct PanelView: View {
         .accessibilityLabel("\(title): \(pct(shown)), \(age)")
     }
 
+    /// Bu haftanın seyri: dolu çizgi kullanım, kesik çizgi haftaya eşit yayılmış harcama.
+    @ViewBuilder private func weekHistory(_ limits: Limits, _ name: String) -> some View {
+        if let week = limits.windows.first(where: { $0.key == "seven_day" }), let reset = week.resetsAt {
+            let start = reset.addingTimeInterval(-week.length)
+            let points = (store.history[name] ?? []).filter { History.week($0, reset) && $0.at >= start.timeIntervalSince1970 }
+            let used = store.showUsed
+            let title = L("Bu haftanın seyri", "This week so far")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 11)).foregroundStyle(Ink.soft)
+                GeometryReader { geometry in
+                    let size = geometry.size
+                    let place = { (at: Double, percent: Double) in
+                        CGPoint(x: size.width * min(max((at - start.timeIntervalSince1970) / week.length, 0), 1),
+                                y: size.height * (1 - (used ? percent : 100 - percent) / 100))
+                    }
+                    Path { path in
+                        path.move(to: place(start.timeIntervalSince1970, 0))
+                        path.addLine(to: place(reset.timeIntervalSince1970, 100))
+                    }
+                    .stroke(Ink.soft.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    Path { path in
+                        path.addLines(points.map { place($0.at, $0.used) })
+                    }
+                    .stroke(Ink.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    if let last = points.last {
+                        Circle().fill(Ink.accent).frame(width: 7, height: 7).position(place(last.at, last.used))
+                    }
+                }
+                .frame(height: 52)
+                .padding(.vertical, 4)
+                .background(Ink.card, in: RoundedRectangle(cornerRadius: 8))
+                HStack {
+                    Text(start.formatted(.dateTime.weekday(.abbreviated).locale(Lang.locale)))
+                    Spacer()
+                    if points.count < 2 { Text(L("Çizgi birkaç saat içinde oluşur", "The line builds up over a few hours")) }
+                    Spacer()
+                    Text(reset.formatted(.dateTime.weekday(.abbreviated).locale(Lang.locale)))
+                }
+                .font(.system(size: 10)).foregroundStyle(Ink.soft)
+            }
+            .padding(.top, 4)
+            .help(L("Kesik çizgi: limit haftaya eşit yayılsaydı", "Dashed line: if the limit were spread evenly over the week"))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(title): \(pct(store.shown(week.remaining)))")
+        }
+    }
+
     @ViewBuilder private var codexLimitSection: some View {
         if store.codexFolder == nil || !store.codexFolderLooksRight {
             Note {
@@ -256,6 +304,7 @@ struct PanelView: View {
             }
         } else if let main = store.codexLimits.main {
             limit(main, store.codexLimits)
+            weekHistory(store.codexLimits, "codex")
         } else {
             Note {
                 Text(L("Güncel Codex limit bilgisi yok. Codex limitini her yanıtla birlikte kaydeder: Codex'te bir mesaj gönderince burada görünür.", "No current Codex limit data. Codex records its limits with every reply: send a message in Codex and it shows up here."))
