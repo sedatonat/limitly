@@ -31,16 +31,22 @@ struct PanelView: View {
     @State private var copied: String?
     /// Resim olarak kaydederken kaydırma alanı olmadan çizilir.
     private let still: Bool
+    /// Resim çizerken yalnız ayarlar penceresinin içi.
+    private let popupOnly: Bool
+    @State private var popupHeight: CGFloat = 540
 
-    init(still: Bool = false, settingsOpen: Bool = false) {
+    init(still: Bool = false, settingsOpen: Bool = false, popupOnly: Bool = false) {
         self.still = still
+        self.popupOnly = popupOnly
         _settingsOpen = State(initialValue: settingsOpen)
     }
 
     private var maxHeight: CGFloat { (NSScreen.main?.visibleFrame.height ?? 800) - 40 }
 
     var body: some View {
-        if still {
+        if popupOnly {
+            styled(settings.padding(12)).frame(width: 300)
+        } else if still {
             styled(content.padding(16)).frame(width: 340)
         } else {
             styled(ScrollView {
@@ -75,19 +81,16 @@ struct PanelView: View {
                     selection: $store.tab, wide: true)
             if !store.startsAtLogin && !store.loginWarningHidden && !still { loginNote }
             if store.tab == .claude && store.limits.main != nil {
-                if let hours = store.limitAgeHours { staleCard(hours: hours) }
-                else if !store.refreshInstalled && !store.refreshWarningHidden { staleCard(hours: nil) }
+                // Güncelleme bilerek kapatıldıysa uyarı kartı yok (üst bardaki "~" yine eskiliği gösterir).
+                if let hours = store.limitAgeHours { if store.refreshMinutes != 0 { staleCard(hours: hours) } }
+                else if store.refreshMinutes != 0 && !store.refreshInstalled && !store.refreshWarningHidden { staleCard(hours: nil) }
             }
             if store.tab == .codex, let hours = store.codexAgeHours { codexStaleCard(hours: hours) }
             if store.tab == .claude && store.fableChats > 0 { fableNote }
             if store.tab == .codex { codexLimitSection } else { limitSection }
             Divider().overlay(Ink.track).padding(.vertical, 2)
             usageSection
-            // Düğme yerinde kalır; ayarlar altına açılır.
-            VStack(alignment: .leading, spacing: 0) {
-                footer
-                if settingsOpen { settings }
-            }
+            footer
         }
     }
 
@@ -208,7 +211,7 @@ struct PanelView: View {
                      ? L("Limit verisi yok. Claude Code'un limit bilgisini Limitly'ye vermesi için bir kez kurulum yap:", "No limit data yet. Set up once so Claude Code can share its limits with Limitly:")
                      : L("Claude Code bağlandı, limit bilgisi birkaç dakika içinde gelir. Gelmezse kurulum komutunu yeniden çalıştır.", "Claude Code is connected; limit data arrives within a few minutes. If it doesn't, run the setup command again."))
                 if store.limits.calledAt == nil {
-                    Text(L("Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit birkaç saniye içinde gelir ve sonra 30 dakikada bir kendiliğinden güncellenir.", "Copy the command, paste it into Terminal and press Return. Your limit arrives within seconds, then refreshes on its own every 30 minutes."))
+                    Text(L("Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit birkaç saniye içinde gelir ve sonra kendiliğinden güncellenir.", "Copy the command, paste it into Terminal and press Return. Your limit arrives within seconds, then refreshes on its own."))
                         .foregroundStyle(Ink.soft)
                     Button(copied == Setup.command ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                         copy(Setup.command)
@@ -322,10 +325,22 @@ struct PanelView: View {
 
     // MARK: Ayarlar ve alt satır
 
-    /// Sistem Ayarları gibi iki liste; sağda "Ayarlar" yazısının altından aşağı inen mavi şerit.
+    /// Panelin yanında açılan pencere; ekrana sığmazsa kendi içinde kayar.
+    private var settingsPopup: some View {
+        styled(ScrollView {
+            settings
+                .padding(12)
+                .background(GeometryReader { Color.clear.preference(key: HeightKey.self, value: $0.size.height) })
+        }
+        .frame(width: 300, height: min(popupHeight, maxHeight)))
+        .onPreferenceChange(HeightKey.self) { popupHeight = $0 }
+    }
+
+    /// Sistem Ayarları gibi gruplu listeler.
     private var settings: some View {
         VStack(spacing: 10) {
             list { switchRows }
+            list { intervalRow }
             if store.notify.on && store.notificationsDenied {
                 list {
                     actionRow(L("Bildirim izni kapalı: Sistem Ayarları'nı aç", "Notifications are off: open System Settings"), color: Ink.warn) { store.openNotificationSettings() }
@@ -333,9 +348,6 @@ struct PanelView: View {
             }
             list { actionRows }
         }
-        .padding(.top, 8)
-        // Şerit panelin sağ kenar boşluğunda durur; hiçbir şey yana kaymaz.
-        .overlay(alignment: .trailing) { Capsule().fill(Ink.accent).frame(width: 4).offset(x: 9).accessibilityHidden(true) }
     }
 
     private func list<V: View>(@ViewBuilder _ rows: () -> V) -> some View {
@@ -385,6 +397,28 @@ struct PanelView: View {
         }
     }
 
+    /// Claude'dan yeni rakamın ne sıklıkla isteneceği.
+    @ViewBuilder private var intervalRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Güncelleme sıklığı", "Refresh interval"))
+            Segment(options: [(15, L("15 dk", "15 min"), L("15 dakikada bir", "Every 15 minutes")),
+                              (30, L("30 dk", "30 min"), L("30 dakikada bir", "Every 30 minutes")),
+                              (60, L("1 saat", "1 hour"), L("Saatte bir", "Every hour")),
+                              (0, L("Kapalı", "Off"), L("Arka planda güncelleme yapma", "No background refresh"))],
+                    selection: $store.refreshMinutes, wide: true)
+            Text(store.refreshMinutes == 0
+                 ? L("Token harcanmaz. Rakam yalnız Terminal'de Claude Code kullanınca değişir.", "Uses no tokens. The number only changes when you use Claude Code in Terminal.")
+                 : L("Her güncelleme limitinden çok az token harcar.", "Each refresh uses a very small amount of your limit."))
+                .font(.system(size: 11)).foregroundStyle(Ink.soft).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 8)
+        if store.refreshOutdated {
+            Divider()
+            actionRow(copied == Setup.command ? L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
+                                              : L("Bu ayar için kurulum komutunu bir kez çalıştır", "Run the setup command once to enable this"), color: Ink.warn) { copy(Setup.command) }
+        }
+    }
+
     @ViewBuilder private var actionRows: some View {
         let pasted = L("Kopyalandı, Terminal'e yapıştır", "Copied, paste into Terminal")
         actionRow(L("Claude klasörünü değiştir", "Change Claude Folder")) { store.chooseFolder() }
@@ -410,24 +444,22 @@ struct PanelView: View {
         }
         .font(.system(size: 11))
         .padding(.top, 10)
+        // Panelin sağında açılır; sağda yer yoksa macOS kendiliğinden sola alır.
+        .popover(isPresented: $settingsOpen, arrowEdge: .trailing) { settingsPopup }
     }
 
-    /// "⚙︎ Ayarlar ⌄": açılıp kapandığı oktan belli.
+    /// "⚙︎ Ayarlar ›": ok, pencerenin yanda açılacağını gösterir.
     private var settingsButton: some View {
         Button { settingsOpen.toggle() } label: {
             HStack(spacing: 4) {
                 Image(systemName: "gearshape")
                 Text(L("Ayarlar", "Settings")).fontWeight(.semibold)
-                Image(systemName: settingsOpen ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(Ink.accent)
-        .overlay(alignment: .bottom) {
-            // Açıkken yazının altını çizip sağdaki şeride bağlanır.
-            if settingsOpen { Capsule().fill(Ink.accent).frame(height: 3).padding(.trailing, -9).offset(y: 3).accessibilityHidden(true) }
-        }
         .accessibilityLabel(L("Ayarlar", "Settings"))
         .accessibilityValue(settingsOpen ? L("açık", "expanded") : L("kapalı", "collapsed"))
     }
@@ -500,7 +532,7 @@ struct Welcome: View {
                 }
             }
             step(3, L("Claude limitini bağla", "Connect your Claude limit"), done: store.claudeLimitReady,
-                 detail: L("Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit sonra 30 dakikada bir kendiliğinden güncellenir.", "Claude Code provides the limit percentage. Copy the command, paste it into Terminal and press Return. Your limit then refreshes on its own every 30 minutes.")) {
+                 detail: L("Limit yüzdesini Claude Code verir. Komutu kopyala, Terminal'e yapıştırıp Enter'a bas. Limit sonra kendiliğinden güncellenir.", "Claude Code provides the limit percentage. Copy the command, paste it into Terminal and press Return. Your limit then refreshes on its own.")) {
                 Button(copied ? L("Kopyalandı — Terminal'e yapıştır", "Copied — paste into Terminal") : L("Kurulum komutunu kopyala", "Copy Setup Command")) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(Setup.command, forType: .string)
@@ -746,7 +778,7 @@ enum Setup {
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    /// 1) Durum satırı betiği, 2) 30 dakikada bir limiti tazeleyen arka plan betiği (LaunchAgent).
+    /// 1) Durum satırı betiği, 2) limiti seçilen aralıkta tazeleyen arka plan betiği (LaunchAgent).
     static var command: String {
         """
         mkdir -p ~/.claude/limitjar ~/Library/LaunchAgents && cat > ~/.claude/limitjar/statusline.sh <<'LIMITJAR'
@@ -765,12 +797,12 @@ enum Setup {
         <plist version="1.0"><dict>
         <key>Label</key><string>\(agent)</string>
         <key>ProgramArguments</key><array><string>/bin/sh</string><string>$HOME/.claude/limitjar/refresh.sh</string></array>
-        <key>StartInterval</key><integer>1800</integer>
+        <key>StartInterval</key><integer>900</integer>
         <key>RunAtLoad</key><true/>
         <key>ProcessType</key><string>Background</string>
         </dict></plist>
         LIMITJAR
-        launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; launchctl bootstrap gui/$(id -u) "$p" && echo "\(L("Limitly kuruldu. Claude limiti artık 30 dakikada bir kendiliğinden güncellenir.", "Limitly is set up. Your Claude limit now refreshes on its own every 30 minutes."))"
+        launchctl bootout gui/$(id -u)/\(agent) 2>/dev/null; launchctl bootstrap gui/$(id -u) "$p" && echo "\(L("Limitly kuruldu. Claude limiti artık kendiliğinden güncellenir.", "Limitly is set up. Your Claude limit now refreshes on its own."))"
 
         """
     }

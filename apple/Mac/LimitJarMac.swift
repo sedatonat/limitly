@@ -101,7 +101,7 @@ enum PanelRender {
                     store.showFableForRender(fable ? 1 : 0)
                     Ink.glass = name.hasPrefix("cam") && store.glass
                     NSApp.appearance = NSAppearance(named: appearance)
-                    let host = NSHostingView(rootView: PanelView(still: true, settingsOpen: settings).environmentObject(store))
+                    let host = NSHostingView(rootView: PanelView(still: true, popupOnly: settings).environmentObject(store))
                     host.appearance = NSAppearance(named: appearance)
                     let fit = host.fittingSize
                     host.frame = NSRect(origin: .zero, size: fit)

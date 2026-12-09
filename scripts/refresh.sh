@@ -1,15 +1,20 @@
 #!/bin/sh
 # Limitly arka plan güncellemesi (Mac).
-# 30 dakikada bir (macOS LaunchAgent) Claude Code'a en küçük modelle tek
-# kelimelik bir soru sorar; Claude Code yanıtla birlikte güncel limiti verir.
+# macOS LaunchAgent 15 dakikada bir çalıştırır; uygulamada seçilen aralık (15, 30,
+# 60 dakika ya da kapalı) dolduysa Claude Code'a en küçük modelle tek kelimelik
+# bir soru sorar. Claude Code yanıtla birlikte güncel limiti verir.
 # Yalnız limit yüzdeleri bu betiğin klasörüne yazılır. Sohbet kaydedilmez,
 # araç, eklenti ya da MCP sunucusu açılmaz; hesap bilgisi okunmaz ya da saklanmaz.
 exec 2>/dev/null
 dir=$(cd "$(dirname "$0")" && pwd) || exit 0
 file="$dir/limits.json"
 
-# Durum satırı son 20 dakikada güncellediyse soru sormaya gerek yok.
-if [ -f "$file" ] && [ $(( $(date +%s) - $(stat -f %m "$file") )) -lt 1200 ]; then exit 0; fi
+# Uygulamada seçilen aralık (dakika). 0 = kapalı; dosya yoksa 30.
+minutes=$(cat "$dir/refresh-interval" 2>/dev/null)
+case "$minutes" in 0) exit 0 ;; 15|30|60) ;; *) minutes=30 ;; esac
+
+# Limit dosyası bu aralıktan daha yeniyse (5 dakika pay) soru sormaya gerek yok.
+if [ -f "$file" ] && [ $(( $(date +%s) - $(stat -f %m "$file") )) -lt $(( minutes * 60 - 300 )) ]; then exit 0; fi
 
 claude=""
 for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do

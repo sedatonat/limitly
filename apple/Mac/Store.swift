@@ -34,6 +34,10 @@ final class Store: ObservableObject {
     @Published private(set) var notificationsDenied = false
     /// Panel zemini buzlu cam mı, düz mü.
     @Published var glass: Bool { didSet { defaults.set(glass, forKey: "glass"); Ink.glass = glass } }
+    /// Arka plan güncelleme aralığı, dakika (0 = kapalı). Betik bunu limitjar klasöründen okur.
+    @Published var refreshMinutes: Int { didSet { defaults.set(refreshMinutes, forKey: "refreshMinutes"); writeRefreshInterval() } }
+    /// Kurulu arka plan betiği eski: aralık ayarını okumuyor.
+    @Published private(set) var refreshOutdated = false
     @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed"); writeSnapshot() } }
     // Codex (ChatGPT aboneliği): kullanıcı ~/.codex klasörünü ayrıca seçer.
     @Published private(set) var codexFolder: URL?
@@ -65,6 +69,7 @@ final class Store: ObservableObject {
         showUsed = defaults.object(forKey: "showUsed") as? Bool ?? true
         loginWarningHidden = defaults.bool(forKey: "loginWarningHidden")
         refreshWarningHidden = defaults.bool(forKey: "refreshWarningHidden")
+        refreshMinutes = defaults.object(forKey: "refreshMinutes") as? Int ?? 30
         let glass = defaults.object(forKey: "glass") as? Bool ?? true
         self.glass = glass
         Ink.glass = glass
@@ -174,6 +179,8 @@ final class Store: ObservableObject {
         startsAtLogin = SMAppService.mainApp.status == .enabled
         // -no-limits: Claude limit kurulumu yapılmamış gibi göster.
         if let folder, !Store.noLimits { limits = Limits.read(folder: folder.appendingPathComponent("limitjar")) }
+        writeRefreshInterval()
+        checkRefreshScript()
         checkNotifications()
         scan()
         scanCodex()
@@ -356,13 +363,33 @@ final class Store: ObservableObject {
         return FileManager.default.fileExists(atPath: folder.appendingPathComponent("limitjar/refresh.sh").path)
     }
 
-    /// Limit 1 saatten eskiyse kaç saatlik olduğu; güncelse nil.
-    private func ageHours(_ limits: Limits) -> Int? {
+    /// Limit eşikten (saat) eskiyse kaç saatlik olduğu; güncelse nil.
+    private func ageHours(_ limits: Limits, over threshold: Double = 1) -> Int? {
         guard limits.main != nil, let at = limits.at else { return nil }
         let hours = now.timeIntervalSince(at) / 3600
-        return hours >= 1 ? Int(hours) : nil
+        return hours >= threshold ? Int(hours) : nil
     }
-    var limitAgeHours: Int? { ageHours(limits) }
+    /// Saatlik güncellemede rakam 1 saati biraz geçebilir: eşik 2 saat.
+    var limitAgeHours: Int? { ageHours(limits, over: refreshMinutes == 60 ? 2 : 1) }
+
+    /// Seçilen aralığı arka plan betiğinin okuduğu dosyaya yazar ve kurulu betiğin güncelliğine bakar.
+    private func writeRefreshInterval() {
+        guard let folder, !Store.rendering else { return }
+        let dir = folder.appendingPathComponent("limitjar")
+        let file = dir.appendingPathComponent("refresh-interval")
+        let value = "\(refreshMinutes)"
+        if FileManager.default.fileExists(atPath: dir.path), (try? String(contentsOf: file, encoding: .utf8)) != value {
+            try? value.write(to: file, atomically: true, encoding: .utf8)
+        }
+    }
+
+    private func checkRefreshScript() {
+        guard let folder, let script = try? String(contentsOf: folder.appendingPathComponent("limitjar/refresh.sh"), encoding: .utf8) else {
+            refreshOutdated = false
+            return
+        }
+        refreshOutdated = !script.contains("refresh-interval")
+    }
     /// Codex limiti yalnız Codex'te bir yanıt gelince yazılır.
     var codexAgeHours: Int? { ageHours(codexLimits) }
     var limitStale: Bool { limitAgeHours != nil }
