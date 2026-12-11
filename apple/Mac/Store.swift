@@ -400,6 +400,27 @@ final class Store: ObservableObject {
     var limitAgeHours: Int? { ageHours(limits, over: refreshMinutes == 60 ? 2 : 1) }
 
     /// Seçilen aralığı arka plan betiğinin okuduğu dosyaya yazar ve kurulu betiğin güncelliğine bakar.
+    @Published private(set) var refreshing = false
+
+    /// "Yenile": arka plan betiği kuruluysa ona hemen sordurur (refresh-now dosyası), değilse yalnız dosyaları yeniden okur.
+    func refreshNow() {
+        refresh()
+        guard let folder, refreshInstalled, !refreshOutdated, !refreshing, !Store.rendering else { return }
+        let dir = folder.appendingPathComponent("limitjar")
+        guard (try? "1".write(to: dir.appendingPathComponent("refresh-now"), atomically: false, encoding: .utf8)) != nil else { return }
+        refreshing = true
+        let before = limits.at
+        Task { @MainActor in
+            // En fazla 90 sn: yeni limit dosyası gelince biter.
+            for _ in 0..<45 {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                refresh()
+                if limits.at != before { break }
+            }
+            refreshing = false
+        }
+    }
+
     private func writeRefreshInterval() {
         guard let folder, !Store.rendering else { return }
         let dir = folder.appendingPathComponent("limitjar")
@@ -436,7 +457,7 @@ final class Store: ObservableObject {
             refreshOutdated = false
             return
         }
-        refreshOutdated = !script.contains("refresh-interval") || (fableLimitOn && !script.contains("fable-on"))
+        refreshOutdated = !script.contains("refresh-interval") || !script.contains("refresh-now") || (fableLimitOn && !script.contains("fable-on"))
     }
     /// Codex limiti yalnız Codex'te bir yanıt gelince yazılır.
     var codexAgeHours: Int? { ageHours(codexLimits) }

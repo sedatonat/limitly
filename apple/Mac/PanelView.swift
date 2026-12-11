@@ -443,12 +443,15 @@ struct PanelView: View {
                         .accessibilityAddTraits(.isHeader)
                     if let badge {
                         Spacer()
-                        Label(badge, systemImage: "arrow.clockwise")
-                            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.accent)
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Ink.accent.opacity(0.18), in: Capsule())
-                            .help(L("Sonraki güncelleme (yaklaşık)", "Next refresh (approximate)"))
-                            .accessibilityLabel(L("Sonraki güncelleme: ", "Next refresh: ") + badge)
+                        Button { store.refreshNow() } label: {
+                            Label(store.refreshing ? L("yenileniyor…", "refreshing…") : badge, systemImage: "arrow.clockwise")
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.accent)
+                                .padding(.horizontal, 8).padding(.vertical, 3)
+                                .background(Ink.accent.opacity(0.18), in: Capsule())
+                        }
+                        .buttonStyle(.plain).disabled(store.refreshing)
+                        .help(L("Sonraki güncelleme (yaklaşık). Tıklarsan hemen yenilenir.", "Next refresh (approximate). Click to refresh now."))
+                        .accessibilityLabel(L("Sonraki güncelleme: ", "Next refresh: ") + badge)
                     }
                 }
                 .padding(.top, 9).padding(.bottom, 1)
@@ -551,7 +554,9 @@ struct PanelView: View {
             Text(status).foregroundStyle(Ink.soft).lineLimit(1)
                 .help(L("Son güncelleme ve limit bilgisinin yaşı", "Last update and age of the limit data"))
             Spacer(minLength: 4)
-            Button(L("↻ Yenile", "↻ Refresh")) { store.refresh() }.buttonStyle(.plain).foregroundStyle(Ink.soft)
+            Button(store.refreshing ? L("↻ Yenileniyor…", "↻ Refreshing…") : L("↻ Yenile", "↻ Refresh")) { store.refreshNow() }
+                .buttonStyle(.plain).foregroundStyle(Ink.soft).disabled(store.refreshing)
+                .help(L("Claude'a hemen sorup limiti tazeler (birkaç saniye sürer).", "Asks Claude right now and updates the limit (takes a few seconds)."))
             settingsButton
         }
         .font(.system(size: 11))
@@ -910,6 +915,7 @@ enum Setup {
         <key>Label</key><string>\(agent)</string>
         <key>ProgramArguments</key><array><string>/bin/sh</string><string>$HOME/.claude/limitjar/refresh.sh</string></array>
         <key>StartInterval</key><integer>900</integer>
+        <key>WatchPaths</key><array><string>$HOME/.claude/limitjar/refresh-now</string></array>
         <key>RunAtLoad</key><true/>
         <key>ProcessType</key><string>Background</string>
         </dict></plist>

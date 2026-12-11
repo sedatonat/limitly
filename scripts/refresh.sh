@@ -14,12 +14,23 @@ minutes=$(cat "$dir/refresh-interval" 2>/dev/null)
 case "$minutes" in 15|30|60) ;; *) minutes=30 ;; esac
 
 # Dosya şu kadar saniyeden eski mi (ya da hiç yok mu)?
-older() { [ ! -f "$1" ] || [ $(( $(date +%s) - $(stat -f %m "$1") )) -ge "$2" ]; }
+older() { [ ! -e "$1" ] || [ $(( $(date +%s) - $(stat -f %m "$1") )) -ge "$2" ]; }
 
 # Fable'ın haftalık limiti yalnız Fable'a sorulunca gelir. Uygulamada açıksa
 # 3 saatte bir en küçük model yerine Fable'a sorulur (biraz daha fazla token).
 model=haiku
-if [ -f "$dir/fable-on" ] && older "$dir/fable-tried" 10500; then
+# Uygulamadaki "Yenile" düğmesi refresh-now dosyasını yazar (LaunchAgent bu dosyayı izler):
+# aralığı beklemeden hemen sorulur. Aynı anda iki betik çalışmasın diye kilit alınır.
+now=0
+if [ -f "$dir/refresh-now" ]; then now=1; rm -f "$dir/refresh-now"; fi
+if ! mkdir "$dir/lock" 2>/dev/null; then
+  # 3 dakikadan eski kilit takılı kalmıştır.
+  older "$dir/lock" 180 && rmdir "$dir/lock" 2>/dev/null
+  mkdir "$dir/lock" 2>/dev/null || exit 0
+fi
+trap 'rmdir "$dir/lock" 2>/dev/null' EXIT
+if [ "$now" = 1 ]; then :
+elif [ -f "$dir/fable-on" ] && older "$dir/fable-tried" 10500; then
   model=fable
 # Limit dosyası aralıktan daha yeniyse (5 dakika pay) soru sormaya gerek yok.
 elif ! older "$file" $(( minutes * 60 - 300 )); then exit 0; fi
