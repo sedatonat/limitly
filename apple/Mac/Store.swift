@@ -83,7 +83,7 @@ final class Store: ObservableObject {
         Ink.glass = glass
         let n = defaults.dictionary(forKey: "notify") as? [String: Bool] ?? [:]
         notify = NotifySettings(on: n["on"] ?? true, at65: n["at65"] ?? true, at85: n["at85"] ?? true,
-                                pace: n["pace"] ?? true, reset: n["reset"] ?? false)
+                                pace: n["pace"] ?? true, reset: n["reset"] ?? true)
         notifyState = (defaults.data(forKey: "notifyState")).flatMap { try? JSONDecoder().decode(NotifyState.self, from: $0) } ?? NotifyState()
         UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
         // Önceki sürümden klasör seçmiş kullanıcı kurulumu görmüş sayılır.

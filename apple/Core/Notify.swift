@@ -8,7 +8,7 @@ struct NotifySettings: Equatable {
     var at65 = true
     var at85 = true
     var pace = true
-    var reset = false
+    var reset = true
 }
 
 struct NotifyEvent: Equatable {
