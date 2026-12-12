@@ -20,11 +20,11 @@ enum Ink {
                          Palette.color(0x1E7F4F, 0x5CC48C), Palette.color(0x8A94A3, 0x8A94A3)]
 }
 
-private let periods: [(key: String, title: String)] = [("today", L("Bugün", "Today")), ("last5h", L("Son 5 saat", "Last 5 hours")), ("week", L("7 gün", "7 days")), ("month", L("30 gün", "30 days"))]
+private let periods: [(key: String, title: String)] = [("reset", L("Limit haftası", "Limit week")), ("today", L("Bugün", "Today")), ("last5h", L("Son 5 saat", "Last 5 hours")), ("week", L("7 gün", "7 days")), ("month", L("30 gün", "30 days"))]
 
 struct PanelView: View {
     @EnvironmentObject private var store: Store
-    @State private var period = "today"
+    @State private var chosenPeriod = "reset"
     @State private var settingsOpen: Bool
     @State private var contentHeight: CGFloat = 600
     /// Son kopyalanan komut; düğme birkaç saniye "Kopyalandı" der.
@@ -370,10 +370,13 @@ struct PanelView: View {
     // MARK: Kullanım
 
     @ViewBuilder private var usageSection: some View {
+        // "Limit haftası" yalnız sıfırlanma saati biliniyorsa vardır; yoksa "Bugün".
+        let available = periods.filter { store.tabSummary?.periods[$0.key] != nil }
+        let period = available.contains { $0.key == chosenPeriod } ? chosenPeriod : "today"
         let current = store.tabSummary?.periods[period]
         HStack {
             Menu {
-                ForEach(periods, id: \.key) { p in Button(p.title) { period = p.key } }
+                ForEach(available.isEmpty ? periods.filter { $0.key != "reset" } : available, id: \.key) { p in Button(p.title) { chosenPeriod = p.key } }
             } label: {
                 Text(periods.first { $0.key == period }!.title).foregroundStyle(Ink.soft)
             }

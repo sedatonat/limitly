@@ -391,14 +391,15 @@ final class Scanner {
     // MARK: Özet
 
     /// Bugün, son 5 saat, son 7 ve 30 gün (yerel saat, saatlik hassasiyet) ve son 7 günün grafiği.
-    func summary(calendar: Calendar = .current) -> Summary {
+    func summary(calendar: Calendar = .current, weekStart: Date? = nil) -> Summary {
         let now = self.now()
         let midnight = calendar.startOfDay(for: now)
         let daysAgo = { (n: Int) in calendar.date(byAdding: .day, value: -n, to: midnight)! }
-        let since: [String: Date] = [
+        var since: [String: Date] = [
             "today": midnight, "last5h": now.addingTimeInterval(-5 * hourSeconds),
             "week": daysAgo(6), "month": daysAgo(29),
         ]
+        if let weekStart { since["reset"] = weekStart } // son limit sıfırlanmasından beri
         var periods: [String: Period] = [:]
         for (name, start) in since {
             var sum = Usage()

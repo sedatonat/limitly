@@ -34,6 +34,15 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(today.total, 300)
     }
 
+    func testLimitWeekPeriodOnlyWhenResetKnown() throws {
+        let (root, make) = try setup()
+        try write(line("1"), root.appendingPathComponent("a.jsonl"))
+        let s = make(); s.scan()
+        XCTAssertNil(s.summary().periods["reset"])
+        let week = s.summary(weekStart: now.addingTimeInterval(-3 * 86400)).periods["reset"]
+        XCTAssertEqual(week?.usage.requests, 1)
+    }
+
     func testHalfLineFinishedNextScanAndCacheDoesNotRecount() throws {
         let (root, make) = try setup()
         let file = root.appendingPathComponent("a.jsonl")

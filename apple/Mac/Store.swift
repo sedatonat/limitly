@@ -236,6 +236,8 @@ final class Store: ObservableObject {
         guard let scanner, !scanning else { return }
         scanning = true
         let shouldSave = Date().timeIntervalSince(lastSave) > 60
+        // Haftalık limitin başladığı an (sıfırlanma - 7 gün); bilinmiyorsa "Limit haftası" seçeneği çıkmaz.
+        let weekStart = limits.windows.first { $0.key == "seven_day" }?.resetsAt?.addingTimeInterval(-7 * 86400)
         queue.async { [weak self] in
             var lastReport = Date.distantPast
             scanner.scan { ratio in
@@ -248,7 +250,7 @@ final class Store: ObservableObject {
                 do { try scanner.save() } catch { problem = L("Önbellek yazılamadı: ", "Could not write cache: ") + error.localizedDescription }
             }
             let error = problem
-            let summary = scanner.summary()
+            let summary = scanner.summary(weekStart: weekStart)
             Task { @MainActor in
                 guard let self else { return }
                 self.scanning = false
