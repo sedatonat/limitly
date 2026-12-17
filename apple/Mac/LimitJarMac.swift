@@ -13,6 +13,23 @@ struct LimitJarMac: App {
         TestNotification.runIfAsked()
     }
 
+    private func menuParts(alert: Alert, codexAlert: Alert) -> [NSImage] {
+        var parts: [NSImage] = []
+        if store.fableChats > 0 { parts.append(RingIcon.fable(chats: store.fableChats)) }
+        if alert != .none {
+            parts.append(RingIcon.pill(remaining: store.remaining ?? 0, used: store.showUsed, text: store.claudeText, alert: alert))
+        } else if store.limitStale, let text = store.claudeText {
+            parts.append(RingIcon.faded(remaining: store.remaining ?? 0, used: store.showUsed, text: text))
+        } else {
+            parts.append(RingIcon.image(remaining: store.remaining, used: store.showUsed))
+            if let text = store.claudeText { parts.append(RingIcon.label(text)) }
+        }
+        if let codex = store.codexText {
+            parts.append(codexAlert == .none ? RingIcon.label(codex) : RingIcon.tag(codex, alert: codexAlert))
+        }
+        return parts
+    }
+
     var body: some Scene {
         MenuBarExtra {
             PanelView().environmentObject(store)
@@ -20,28 +37,28 @@ struct LimitJarMac: App {
             // Uyarı varsa halka ve yüzde renkli bir hapın içinde; yoksa sistem renginde.
             let alert = Alert(remaining: store.remaining)
             let codexAlert = Alert(remaining: store.codexRemaining)
-            // Bir sohbet şu an Fable ile çalışıyorsa en solda mor "Fable" hapı.
-            if store.fableChats > 0 { Image(nsImage: RingIcon.fable(chats: store.fableChats)) }
-            // Limit 1 saatten eskiyse halka ve yazı soluk, rakamın önünde "~".
-            if alert == .none, store.limitStale, let text = store.claudeText {
-                Image(nsImage: RingIcon.faded(remaining: store.remaining ?? 0, used: store.showUsed, text: text))
-            } else if alert == .none {
-                Image(nsImage: RingIcon.image(remaining: store.remaining, used: store.showUsed))
+            // MenuBarExtra etiketi yalnız İLK resmi gösterir: birden çok renkli parça varsa (Fable hapı,
+            // Codex uyarısı) hepsi tek resimde birleştirilir, yoksa sonrakiler kaybolur.
+            if store.onboarded && (store.fableChats > 0 || codexAlert != .none) {
+                Image(nsImage: RingIcon.row(menuParts(alert: alert, codexAlert: codexAlert)))
             } else {
-                Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, used: store.showUsed, text: store.claudeText, alert: alert))
-            }
-            // Claude ve Codex ayrı ayrı; token üst barda gösterilmez (panelde var).
-            let text = [alert == .none && !store.limitStale ? store.claudeText : nil, codexAlert == .none ? store.codexText : nil]
-                .compactMap { $0 }.joined(separator: " · ")
-            // Kurulum bitmeden üst barda davet: yeni kullanıcı nereye tıklayacağını bilsin.
-            if !store.onboarded {
-                Text(L("Limitly'yi kur", "Set up Limitly"))
-            } else if !text.isEmpty {
-                Text(text).monospacedDigit()
-            }
-            // Codex limiti de dolmak üzereyse kendi renkli hapı.
-            if codexAlert != .none, let codex = store.codexText {
-                Image(nsImage: RingIcon.tag(codex, alert: codexAlert))
+                // Limit 1 saatten eskiyse halka ve yazı soluk, rakamın önünde "~".
+                if alert == .none, store.limitStale, let text = store.claudeText {
+                    Image(nsImage: RingIcon.faded(remaining: store.remaining ?? 0, used: store.showUsed, text: text))
+                } else if alert == .none {
+                    Image(nsImage: RingIcon.image(remaining: store.remaining, used: store.showUsed))
+                } else {
+                    Image(nsImage: RingIcon.pill(remaining: store.remaining ?? 0, used: store.showUsed, text: store.claudeText, alert: alert))
+                }
+                // Claude ve Codex ayrı ayrı; token üst barda gösterilmez (panelde var).
+                let text = [alert == .none && !store.limitStale ? store.claudeText : nil, store.codexText]
+                    .compactMap { $0 }.joined(separator: " · ")
+                // Kurulum bitmeden üst barda davet: yeni kullanıcı nereye tıklayacağını bilsin.
+                if !store.onboarded {
+                    Text(L("Limitly'yi kur", "Set up Limitly"))
+                } else if !text.isEmpty {
+                    Text(text).monospacedDigit()
+                }
             }
         }
         .menuBarExtraStyle(.window)
@@ -218,6 +235,45 @@ enum RingIcon {
         }
         image.isTemplate = true
         image.accessibilityDescription = L("Limitly: Claude limiti eski, ", "Limitly: Claude limit out of date, ") + text
+        return image
+    }
+
+    /// Menü çubuğu yazısı, tek renkli (şablon) resim olarak.
+    static func label(_ text: String) -> NSImage {
+        let label = NSAttributedString(string: text, attributes: [.font: NSFont.menuBarFont(ofSize: 0), .foregroundColor: NSColor.black])
+        let size = NSSize(width: ceil(label.size().width), height: 20)
+        let image = NSImage(size: size, flipped: true) { _ in
+            label.draw(at: NSPoint(x: 0, y: (size.height - label.size().height) / 2))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = text
+        return image
+    }
+
+    /// Parçaları yan yana tek resme çizer. Şablon (tek renkli) parçalar menü çubuğunun yazı rengine boyanır.
+    static func row(_ parts: [NSImage], gap: CGFloat = 6) -> NSImage {
+        let size = NSSize(width: parts.reduce(0) { $0 + $1.size.width } + gap * CGFloat(max(parts.count - 1, 0)), height: 20)
+        let image = NSImage(size: size, flipped: false) { _ in
+            var x: CGFloat = 0
+            for part in parts {
+                let rect = NSRect(x: x, y: (size.height - part.size.height) / 2, width: part.size.width, height: part.size.height)
+                if part.isTemplate {
+                    NSImage(size: part.size, flipped: false) { bounds in
+                        part.draw(in: bounds)
+                        NSColor.labelColor.set()
+                        bounds.fill(using: .sourceAtop)
+                        return true
+                    }.draw(in: rect)
+                } else {
+                    part.draw(in: rect)
+                }
+                x += part.size.width + gap
+            }
+            return true
+        }
+        image.isTemplate = false
+        image.accessibilityDescription = parts.compactMap(\.accessibilityDescription).joined(separator: ", ")
         return image
     }
 
