@@ -24,8 +24,13 @@ struct LimitJarMac: App {
             parts.append(RingIcon.image(remaining: store.remaining, used: store.showUsed))
             if let text = store.claudeText { parts.append(RingIcon.label(text)) }
         }
-        if let codex = store.codexText {
-            parts.append(codexAlert == .none ? RingIcon.label(codex) : RingIcon.tag(codex, alert: codexAlert))
+        if let codex = store.codexText, let remaining = store.codexRemaining {
+            if codexAlert == .none {
+                parts.append(RingIcon.image(remaining: remaining, used: store.showUsed))
+                parts.append(RingIcon.label(codex))
+            } else {
+                parts.append(RingIcon.pill(remaining: remaining, used: store.showUsed, text: codex, alert: codexAlert))
+            }
         }
         return parts
     }
@@ -39,7 +44,7 @@ struct LimitJarMac: App {
             let codexAlert = Alert(remaining: store.codexRemaining)
             // MenuBarExtra etiketi yalnız İLK resmi gösterir: birden çok renkli parça varsa (Fable hapı,
             // Codex uyarısı) hepsi tek resimde birleştirilir, yoksa sonrakiler kaybolur.
-            if store.onboarded && (store.fableChats > 0 || codexAlert != .none) {
+            if store.onboarded && (store.fableChats > 0 || store.codexText != nil) {
                 Image(nsImage: RingIcon.row(menuParts(alert: alert, codexAlert: codexAlert)))
             } else {
                 // Limit 1 saatten eskiyse halka ve yazı soluk, rakamın önünde "~".
@@ -141,8 +146,8 @@ enum PanelRender {
                 for (name, image) in [("ustbar-normal", RingIcon.image(remaining: 44, used: u)),
                                       ("ustbar-sari", RingIcon.pill(remaining: 30, used: u, text: "Claude \(pct(store.shown(30)))", alert: .warn)),
                                       ("ustbar-kirmizi", RingIcon.pill(remaining: 10, used: u, text: "Claude \(pct(store.shown(10)))", alert: .bad)),
-                                      ("ustbar-codex-sari", RingIcon.tag("Codex \(pct(store.shown(30)))", alert: .warn)),
-                                      ("ustbar-codex-kirmizi", RingIcon.tag("Codex \(pct(store.shown(10)))", alert: .bad)),
+                                      ("ustbar-codex-sari", RingIcon.pill(remaining: 30, used: store.showUsed, text: "Codex \(pct(store.shown(30)))", alert: .warn)),
+                                      ("ustbar-codex-kirmizi", RingIcon.pill(remaining: 10, used: store.showUsed, text: "Codex \(pct(store.shown(10)))", alert: .bad)),
                                       ("ustbar-fable", RingIcon.fable(chats: 1)),
                                       ("ustbar-eski", RingIcon.faded(remaining: 41, used: u, text: "Claude ~\(pct(store.shown(41)))"))] {
                     let size = NSSize(width: image.size.width * 6, height: image.size.height * 6)
@@ -179,27 +184,8 @@ enum RingIcon {
         return image
     }
 
-    /// Uyarı: sarı ya da kırmızı hap; içinde halka ve (gösteriliyorsa) bakiye yüzdesi.
+    /// Uyarı: sarı ya da kırmızı hap; içinde halka ve (gösteriliyorsa) yüzde. Claude ve Codex için.
     /// Hap kendi zeminini taşıdığı için açık ve koyu menü çubuğunda okunur.
-    /// Halkasız uyarı hapı (Codex için): "Codex %30".
-    static func tag(_ text: String, alert: Alert) -> NSImage {
-        let fill = alert == .bad ? NSColor(srgbRed: 0.90, green: 0.20, blue: 0.24, alpha: 1)
-                                 : NSColor(srgbRed: 0.98, green: 0.72, blue: 0.16, alpha: 1)
-        let ink = alert == .bad ? NSColor.white : NSColor.black
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
-        let label = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: ink])
-        let size = NSSize(width: ceil(label.size().width) + 12, height: 20)
-        let image = NSImage(size: size, flipped: true) { _ in
-            fill.setFill()
-            NSBezierPath(roundedRect: NSRect(origin: .zero, size: size), xRadius: 5, yRadius: 5).fill()
-            label.draw(at: NSPoint(x: 6, y: (size.height - label.size().height) / 2))
-            return true
-        }
-        image.isTemplate = false
-        image.accessibilityDescription = L("Limitly uyarısı: ", "Limitly alert: ") + text
-        return image
-    }
-
     static func pill(remaining: Int, used: Bool = false, text: String?, alert: Alert) -> NSImage {
         let fill = alert == .bad ? NSColor(srgbRed: 0.90, green: 0.20, blue: 0.24, alpha: 1)
                                  : NSColor(srgbRed: 0.98, green: 0.72, blue: 0.16, alpha: 1)
@@ -217,8 +203,7 @@ enum RingIcon {
             return true
         }
         image.isTemplate = false
-        image.accessibilityDescription = used ? L("Limitly uyarısı: Claude limitinin yüzde \(100 - remaining) kullanıldı", "Limitly alert: \(100 - remaining) percent of Claude limit used")
-                                              : L("Limitly uyarısı: Claude limitinin yüzde \(remaining) kaldı", "Limitly alert: \(remaining) percent of Claude limit left")
+        image.accessibilityDescription = L("Limitly uyarısı: ", "Limitly alert: ") + (text ?? "")
         return image
     }
 
