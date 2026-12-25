@@ -51,8 +51,8 @@ Token counts cover this Mac only. Chats on claude.ai and work on other computers
 Limitly needs macOS 14 or later, and Claude Code or Codex. For now you build it from source with Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
 
 ```bash
-git clone https://github.com/sedatonat/SOPS010XA.git
-cd SOPS010XA/apple
+git clone https://github.com/sedatonat/limitly.git
+cd limitly/apple
 xcodegen
 open LimitJar.xcodeproj
 ```
